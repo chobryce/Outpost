@@ -70,6 +70,7 @@ const ICONS = {
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5a1.5 1.5 0 1 0 0-.01',
   warn: 'M12 4l9 16H3zM12 10v4.5M12 17.5v.01',
   search: 'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',
+  board: 'M4 4h16v16H4zM12 4v16M4 12h16',
   inbox: 'M4 13l2.5-8h11l2.5 8v6H4zM4 13h5l1 2.5h4l1-2.5h5',
   calendar: 'M4 6h16v14H4zM4 10h16M8 4v4M16 4v4',
 };

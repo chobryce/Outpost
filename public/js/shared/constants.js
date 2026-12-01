@@ -69,10 +69,11 @@ export const BAN_CATEGORIES = Object.freeze({
 export const RATING_MIN = 100;
 export const RATING_MAX = 4000;
 
-/** "What's your level?" for new players (chess.com's four, plus Expert). Early games correct it fast. */
+/** "What's your level?" for new players. Early games correct a wrong pick fast. */
 export const SKILL_LEVELS = Object.freeze([
-  { id: 'new', label: 'New to chess', rating: 400, blurb: 'Learning how the pieces move' },
-  { id: 'beginner', label: 'Beginner', rating: 800, blurb: 'Know the rules, still learning tactics' },
+  { id: 'newbie', label: 'Complete newbie', rating: 100, blurb: 'Just learning how the pieces move' },
+  { id: 'beginner', label: 'Beginner', rating: 400, blurb: 'Know the rules, still blundering pieces' },
+  { id: 'casual', label: 'Casual beginner', rating: 800, blurb: 'Play now and then, learning tactics' },
   { id: 'intermediate', label: 'Intermediate', rating: 1200, blurb: 'Play often, know some openings' },
   { id: 'advanced', label: 'Advanced', rating: 1600, blurb: 'Solid club player' },
   { id: 'expert', label: 'Expert', rating: 2000, blurb: 'Strong tournament player' },

@@ -298,12 +298,14 @@ class App {
     else if (name === 'appeals') { name = 'staff'; params = { tab: 'appeals' }; }
     if (!name) name = 'lobby';
 
-    const needsAuth = !['login', 'twofa', 'appeal'].includes(name);
+    const needsAuth = !['login', 'twofa', 'appeal', 'home'].includes(name);
     if (this.mfaPending && name !== 'twofa') { location.hash = '#/2fa'; return; }
     if (!this.me && !this.mfaPending && needsAuth) {
       if (name !== 'lobby' && name !== 'welcome') sessionStorage.setItem('outpost.returnTo', location.hash);
-      name = 'login';
+      name = 'home';
     }
+    // Signed out, the homepage is the sign-in page (it shows any sign-in error too).
+    if (!this.me && name === 'login') name = 'home';
     if (this.me && (name === 'login' || name === 'twofa')) name = 'lobby';
     if (this.me && !this.preview) {
       const back = sessionStorage.getItem('outpost.returnTo');
@@ -344,7 +346,7 @@ class App {
       right.append(btn);
     }
     mount(this.topbar,
-      h('a.brand', { href: '#/', text: this.config?.siteName || SITE_NAME }),
+      h('a.brand', { href: '#/home', text: this.config?.siteName || SITE_NAME, title: 'Home' }),
       this.me ? (() => {
         const nav = h('nav.nav', { 'aria-label': 'Main' },
           link('#/', 'Play', 'play', n === 'lobby'),

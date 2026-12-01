@@ -14,6 +14,35 @@ function hero(app) {
   );
 }
 
+/** The sign-in buttons (used by the homepage for signed-out visitors). */
+export function signInSections(app, query) {
+  const err = query?.get('error');
+  const prov = app.config.providers || {};
+  const providerButton = ([id, label, mark]) => {
+    const enabled = Boolean(prov[id]);
+    return h('button.btn.btn-block.provider-btn', {
+      type: 'button',
+      onClick: () => {
+        if (enabled) { location.href = `auth/${id}`; return; }
+        setupInfo(id, label);
+      },
+    }, h('span.pmark', { text: mark }), h('span', { text: `Continue with ${label}` }), enabled ? null : h('span.note', { text: 'Not set up yet' }));
+  };
+  if (app.preview) {
+    return [h('div.section', {}, h('h2.panel-title', { text: 'Preview' }), h('p.lede', { text: 'This copy runs without its server, so sign-in is off. The practice board works.' }), button('Open the practice board', () => { location.hash = '#/'; }, { kind: 'primary' }))];
+  }
+  return [
+    h('div.section', {},
+      h('h2.panel-title', { text: 'Sign in to play' }),
+      h('p.lede', { text: 'Use an account you already have. Your chess.com or Lichess profile can be imported once you are in.' }),
+      err ? h('div.error-box', { role: 'alert', text: err, style: { marginBottom: '14px' } }) : null,
+      h('div.stack', {}, PROVIDERS.map(providerButton))),
+    h('div.section', {},
+      h('p.signin-foot', { text: 'We never see your password. Sign-in, and any two-factor check you have turned on, happens on Google, Lichess or Chess.com. You can add a second factor here too.' })),
+    prov.dev ? devLogin() : null,
+  ];
+}
+
 export function loginView(app, params, query) {
   return {
     mount() {

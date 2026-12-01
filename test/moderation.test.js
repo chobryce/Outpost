@@ -335,7 +335,7 @@ test('new players pick their level once; ratings then follow Glicko-2', async ()
   const meNew = (await http('GET', '/api/me', { cookie: nu.cookie })).data.user;
   assert.equal(meNew.canPickLevel, true);
   assert.equal((await http('POST', '/api/me/level', { cookie: nu.cookie, body: { level: 'grandmaster' } })).status, 400);
-  const r = await http('POST', '/api/me/level', { cookie: nu.cookie, body: { level: 'beginner' } });
+  const r = await http('POST', '/api/me/level', { cookie: nu.cookie, body: { level: 'casual' } });
   assert.equal(r.status, 200, JSON.stringify(r.data));
   assert.equal(r.data.user.canPickLevel, false);
   const prof = (await http('GET', '/api/users/newbie')).data.user;

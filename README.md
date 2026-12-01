@@ -48,14 +48,20 @@ Asking for another site's password is the shape of a phishing page. It would als
 | chess.com public API | Profile picture, username, country, name, location. Ratings seed your starting rating, but only after a verified Chess.com sign-in. | Board theme and premove setting. Chess.com doesn't expose private settings, so players pick a matching preset (*Classic Green* and *Classic Brown* match the usual boards). The public API also caches data for up to 12 hours. |
 | Lichess OAuth (`preference:read`) | Premove, auto-queen, coordinates, animation speed, confirm-resign, legal-move dots, last-move highlight, 2D or 3D board theme and 3D piece set (mapped to the closest preset), username, flag and ratings | Lichess has no profile pictures |
 
+## Homepage
+
+The logo opens the homepage: what Outpost is (a practice server next to chess.com and Lichess), sign-in for visitors, and for players a map of the site: play, the practice board, players, friends, profile, inbox, settings and, for staff, the Staff page.
+
 ## Ratings
 
 Outpost uses **Glicko-2**, the system Lichess uses (chess.com uses its predecessor, Glicko). Each speed has its own rating, and each rating also tracks how sure it is:
 
-- **New players pick their level** on their first visit (New to chess 400, Beginner 800, Intermediate 1200, Advanced 1600, Expert 2000), so they don't all start at 1500. Players who sign in with Lichess or import chess.com start from their real rating instead.
+- **New players pick their level** on their first visit (Complete newbie 100, Beginner 400, Casual beginner 800, Intermediate 1200, Advanced 1600, Expert 2000), so they don't all start at 1500. Players who sign in with Lichess or import chess.com start from their real rating instead.
+- **Opponents matter.** Beating a stronger player gains more and losing to a weaker one costs more: a settled 1500 gains about 19 for beating a 1900 but only 2 for beating an 1100.
 - **Early games swing hard.** A new rating moves roughly 175, 115, 90, 70… points per game, so someone who picked the wrong level is close to their real one within about five games, in either direction.
 - **Settled ratings move little**, about 10 points a game. A **?** next to a rating means it isn't settled yet.
-- **Time away loosens a rating**: after months off, the next few games count more again.
+- **Time away loosens a rating**: after months off, the next few games count more again. Coming back doesn't add a ? by itself; only a bad upset in your first three games back does (losing to someone you should beat), and that ? clears after three games.
+- **Casual games** (Rated off) never change a rating.
 
 ## Drawing on the board
 

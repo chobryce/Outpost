@@ -42,3 +42,33 @@ test('old Elo ratings convert: 10+ games is settled, like the old "?" rule', () 
   assert.equal(normalizeRating({ r: 1900, n: 0, seeded: true }).rd, 150);
   assert.equal(rateGame({ r: 120, n: 0, rd: 350 }, settled, 0).next.r >= 100, true); // floor
 });
+
+test('coming back: no ? for the time away, but a bad upset shows one for 3 games', () => {
+  const now = Date.now();
+  const away = { r: 1800, n: 300, rd: 50, at: now - 200 * 86_400_000 };
+  // A normal result after months away: bigger swing, no ?.
+  const ok = rateGame(away, { r: 1800, n: 300, rd: 50 }, 1, now);
+  assert.equal(isProvisional(ok.next), false);
+  assert.ok(ok.diff > 25, `comeback games count more (${ok.diff})`);
+  // Losing badly to a much weaker player in the first games back: ? for 3 games.
+  let x = rateGame(away, { r: 1200, n: 300, rd: 50 }, 0, now).next;
+  assert.equal(isProvisional(x), true);
+  for (let i = 0; i < 3; i++) {
+    x = rateGame(x, { r: x.r, n: 300, rd: 50 }, 0.5, now + (i + 1) * 3600_000).next;
+    assert.equal(isProvisional(x), i < 2, `after ${i + 1} more games`);
+  }
+  // The same upset for someone who never left: no ?.
+  const regular = rateGame({ r: 1800, n: 300, rd: 50, at: now - 86_400_000 }, { r: 1200, n: 300, rd: 50 }, 0, now).next;
+  assert.equal(isProvisional(regular), false);
+});
+
+test('beating a stronger player gains more than beating a weaker one', () => {
+  const me = { r: 1500, n: 100, rd: 60 };
+  const vsStrong = rateGame(me, { r: 1900, n: 100, rd: 60 }, 1).diff;
+  const vsEqual = rateGame(me, { r: 1500, n: 100, rd: 60 }, 1).diff;
+  const vsWeak = rateGame(me, { r: 1100, n: 100, rd: 60 }, 1).diff;
+  assert.ok(vsStrong > vsEqual && vsEqual > vsWeak, `${vsStrong} > ${vsEqual} > ${vsWeak}`);
+  const loseToWeak = rateGame(me, { r: 1100, n: 100, rd: 60 }, 0).diff;
+  const loseToStrong = rateGame(me, { r: 1900, n: 100, rd: 60 }, 0).diff;
+  assert.ok(loseToWeak < loseToStrong, `${loseToWeak} < ${loseToStrong}`);
+});

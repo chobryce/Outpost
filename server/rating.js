@@ -1,7 +1,9 @@
 // Glicko-2 ratings (Glickman, 2012), the system Lichess uses; chess.com uses its predecessor.
 // Every rating has a deviation (RD): how unsure we are of it. A new rating is very unsure, so its
 // first games move it a lot (150 to 250 points); each game makes it surer and the swings shrink to
-// 10 to 20. Time away makes it a little unsure again. "Provisional" (the ? on a rating) means RD > 110.
+// 10 to 20. Time away makes it a little unsure again, so a returning player's first games count more.
+// The ? on a rating: a new player whose RD is still above 110, or a returning player (30+ days away)
+// who lost badly to someone they should have beaten in their first games back; that ? clears after 3 games.
 export const START_RD = 350;
 export const MIN_RD = 45;
 export const MAX_RD = 350;
@@ -10,6 +12,9 @@ export const START_VOL = 0.06;
 const TAU = 0.5;          // how fast volatility can change
 const SCALE = 173.7178;   // Glicko-2 internal scale
 const DAY = 86_400_000;
+const RETURN_AFTER = 30 * DAY; // away this long = "coming back"
+const COMEBACK_GAMES = 3;     // games after a return in which a bad upset brings the ? back
+const SHAKY_GAMES = 3;        // how many games that ? lasts
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 const g = (phi) => 1 / Math.sqrt(1 + (3 * phi * phi) / (Math.PI * Math.PI));
@@ -25,7 +30,10 @@ export function normalizeRating(x) {
   return r;
 }
 
-export const isProvisional = (x) => normalizeRating(x).rd > PROVISIONAL_RD;
+export function isProvisional(x) {
+  const r = normalizeRating(x);
+  return r.n < 10 ? r.rd > PROVISIONAL_RD : (r.shaky || 0) > 0;
+}
 
 /** RD grows back slowly while a player is away (one rating period per day). */
 function phiNow(x, now) {
@@ -79,8 +87,19 @@ export function rateGame(aIn, bIn, score, now = Date.now()) {
   const phiNew = 1 / Math.sqrt(1 / (phiStar * phiStar) + 1 / v);
   const muNew = mu + phiNew * phiNew * gB * (score - E);
   const r = clamp(Math.round(SCALE * muNew + 1500), 100, 4000);
+
+  // Comebacks: no ? just for having been away, but a bad upset in the first games back shows one
+  // for a few games while the (already bigger) swings sort the rating out.
+  const back = a.at && now - a.at >= RETURN_AFTER ? COMEBACK_GAMES : Math.max(0, (a.back || 0) - 1);
+  const upset = (score === 0 && E >= 0.8) || (score === 0.5 && E >= 0.9);
+  const shaky = a.n >= 10 && back > 0 && upset ? SHAKY_GAMES : Math.max(0, (a.shaky || 0) - 1);
+
   return {
-    next: { ...a, r, rd: clamp(SCALE * phiNew, MIN_RD, MAX_RD), vol, n: a.n + 1, at: now, seeded: undefined, picked: undefined },
+    next: {
+      ...a, r, rd: clamp(SCALE * phiNew, MIN_RD, MAX_RD), vol, n: a.n + 1, at: now,
+      back: back || undefined, shaky: shaky || undefined, seeded: undefined, picked: undefined,
+    },
     diff: r - a.r,
+    expected: E,
   };
 }
