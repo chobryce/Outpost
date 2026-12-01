@@ -52,6 +52,8 @@ Asking for another site's password is the shape of a phishing page. It would als
 
 The logo opens the homepage: what Outpost is (a practice server next to chess.com and Lichess), sign-in for visitors, and for players a map of the site: play, the practice board, players, friends, profile, inbox, settings and, for staff, the Staff page.
 
+The big wordmark over the board is real 3D glass, drawn in the board scene: cut-crystal letters that bend the board and sky behind them and split light into rainbow fringes. They tilt toward your pointer with a highlight that follows it, and a click sends a ripple through the glass (no tilt or ripple with reduced motion on). The letters come from the site's own font, Archivo, at the wordmark's weight and width; `scripts/build-wordmark-font.py` regenerates them. The HTML heading stays underneath, see-through, for screen readers, and shows normally if WebGL can't draw the glass.
+
 ## Ratings
 
 Outpost uses **Glicko-2**, the system Lichess uses (chess.com uses its predecessor, Glicko). Each speed has its own rating, and each rating also tracks how sure it is:

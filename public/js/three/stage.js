@@ -7,6 +7,7 @@ import { pieceGeometries } from './pieces.js';
 import { pieceMaterial, disposeMaterial, setMaxAnisotropy, canvasTexture } from './materials.js';
 import { radialCanvas } from './textures.js';
 import { flatPieceTexture, FLAT_SIZE } from './flat-pieces.js';
+import { GlassWordmark } from './wordmark.js';
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const ease = {
@@ -147,6 +148,7 @@ export class Stage {
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();
     this.setCamera({ animate: false, keepAngle: true });
+    this.wordmark?.layout();
   }
 
   /** Smallest camera distance at which the whole board (frame, trays, tall pieces) fits the free area. */
@@ -266,6 +268,12 @@ export class Stage {
     this.camera.position.setFromSpherical(s).add(this.controls.target);
     this.camera.lookAt(this.controls.target);
     this.controls.update();
+  }
+
+  /** The homepage's glass wordmark, laid over the given <h1>; null removes it. */
+  setWordmark(el) {
+    this.wordmark?.dispose();
+    this.wordmark = el ? new GlassWordmark(this, el) : null;
   }
 
   /** Lobby/login mode: slow orbit and a demo game. */
@@ -749,9 +757,10 @@ export class Stage {
     }
     this.timer.update(); const el = this.timer.getElapsed();
     this.controls.update();
+    const wordmarkBusy = this.wordmark?.update(now);
     // Render on demand: animations, camera motion and interaction get every frame; a still board
     // only redraws ~15 times a second for the drifting sky. Saves a lot of battery.
-    const busy = this.tweens.length || this.idle || this._dirty || this.press || this.board.hl.check.visible;
+    const busy = this.tweens.length || this.idle || this._dirty || this.press || this.board.hl.check.visible || wordmarkBusy;
     if (!busy && now - (this._lastRender || 0) < 66) return;
     this._dirty = false;
     this._lastRender = now;

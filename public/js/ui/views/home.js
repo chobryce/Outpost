@@ -24,7 +24,9 @@ export function homeView(app, params, query) {
   return {
     mount() {
       app.idleBoard();
-      app.stageUi.append(hero(app));
+      const heroEl = hero(app);
+      app.stageUi.append(heroEl);
+      app.stage.setWordmark(heroEl.querySelector('.home-wordmark'));
       if (!app.me) {
         mount(app.panel,
           h('div.section', {},
@@ -58,6 +60,6 @@ export function homeView(app, params, query) {
           h('ul.home-notes', {}, NOTES.map(([t, d]) => h('li', {}, h('b', { text: t }), h('span', { text: d }))))),
       );
     },
-    unmount() { app.stopIdle(); },
+    unmount() { app.stage.setWordmark(null); app.stopIdle(); },
   };
 }
