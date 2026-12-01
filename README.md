@@ -2,6 +2,8 @@
 
 A free 1v1 chess server with a 3D board. Think of it as a practice server next to the big sites: sign in with an account you already have, then play a friend or anyone online. There are no subscriptions, no ads and no engine reviews. When a game ends you get a PGN to paste into chess.com or Lichess.
 
+https://chobryce.github.io/Outpost/play
+
 - **3D board, built in code.** Turned Staunton-style pieces and a sculpted knight. Wood, granite, marble, cloud, ocean, ice, slate and metal surfaces are generated on the fly. Five scenes, including a board floating over a sea of clouds.
 - **Twelve board themes, all editable.** Change every surface, piece material, colour and gloss, and the scene. You can upload your own images for the light squares, the dark squares, or the whole board. Pieces take colours, materials and textures, but not uploaded images. Themes can be shared as copy-paste codes, and the panels re-colour themselves to match your board.
 - **Playing:** quick pairing pools with a rating window that widens as you wait, invite links, direct challenges and friends. Rated or casual games with clocks from ½+0 to 180+180, or no clock at all. You get premoves, drag-and-drop or click-to-move, promotion choice or auto-queen, draw offers, abort, resign, rematch, a claim-win button if your opponent leaves, move-history stepping, a 3D board or a flat 2D board (press V to switch) with five piece sets to choose from in Settings, and synthesised board sounds.
