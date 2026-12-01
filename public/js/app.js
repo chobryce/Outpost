@@ -119,7 +119,7 @@ class App {
     const g = s.gameplay;
     sound.enabled = g.sound;
     sound.volume = g.volume;
-    this.stage.setOptions({ coords: g.coords, showLegal: g.showLegal, highlightLast: g.highlightLast, animation: g.animation });
+    this.stage.setOptions({ coords: g.coords, showLegal: g.showLegal, highlightLast: g.highlightLast, animation: g.animation, pieceSet: g.pieceSet || 'outpost' });
     applyChrome(s.theme, s.themeId);
     await this.stage.setTheme(s.theme);
   }

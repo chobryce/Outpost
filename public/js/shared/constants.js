@@ -118,6 +118,15 @@ export const BAN_DURATIONS = [[60, '1 hour'], [1440, '1 day'], [10080, '1 week']
 
 export const QUICK_CHAT = ['Hi!', 'Good luck!', 'Have fun!', 'Good game', 'Well played', 'Thanks!', 'Oops', 'Rematch?'];
 
+/** Piece icon sets for the 2D board. The first is the default. */
+export const PIECE_SETS = [
+  { id: 'outpost', name: 'Outpost', blurb: 'Classic shapes on a stand' },
+  { id: 'modern', name: 'Modern', blurb: 'Clean geometric shapes' },
+  { id: 'sticker', name: 'Sticker', blurb: 'Die-cut, with a white edge' },
+  { id: 'pixel', name: 'Pixel', blurb: 'Retro pixel art' },
+  { id: 'letters', name: 'Letters', blurb: 'K, Q, R, B, N, P on a token' },
+];
+
 export const DEFAULT_GAMEPLAY = Object.freeze({
   premove: true,
   autoQueen: 'premove', // 'never' | 'premove' | 'always'
@@ -130,6 +139,7 @@ export const DEFAULT_GAMEPLAY = Object.freeze({
   chat: true,
   confirmResign: true,
   camera: '3d', // '3d' | 'top'
+  pieceSet: 'outpost', // 2D piece icons, see PIECE_SETS
   challenges: 'everyone', // 'everyone' | 'friends' | 'nobody'
 });
 
@@ -137,6 +147,7 @@ const GAMEPLAY_ENUMS = {
   autoQueen: ['never', 'premove', 'always'],
   animation: ['none', 'fast', 'normal', 'slow'],
   camera: ['3d', 'top'],
+  pieceSet: PIECE_SETS.map((s) => s.id),
   challenges: ['everyone', 'friends', 'nobody'],
 };
 

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { GameCore, buildPgn, describeResult, FIRST_MOVE_MS } from '../public/js/shared/game-core.js';
-import { parseTc, speedOf, tcId, sanitizeGameplay } from '../public/js/shared/constants.js';
+import { parseTc, speedOf, tcId, sanitizeGameplay, PIECE_SETS } from '../public/js/shared/constants.js';
 import { sanitizeTheme, mapLichessPrefs, PRESETS } from '../public/js/shared/themes.js';
 import { hotp, base32Decode, base32Encode, verifyTotp } from '../server/auth/totp.js';
 
@@ -74,6 +74,18 @@ test('theme validation drops piece images and foreign URLs; presets are valid', 
   assert.equal(m.gameplay.autoQueen, 'never');
   assert.equal(m.themeId, 'marble-hall');
   assert.equal(m.theme.pieces.white.kind, 'glass');
+  assert.equal(m.gameplay.pieceSet, undefined);
+  assert.equal(mapLichessPrefs({ pieceSet: 'letter' }).gameplay.pieceSet, 'letters');
+  assert.equal(mapLichessPrefs({ pieceSet: 'cburnett' }).gameplay.pieceSet, undefined);
+});
+
+test('2D piece set: defaults to Outpost, only known sets are kept', () => {
+  assert.equal(sanitizeGameplay({}).pieceSet, 'outpost');
+  assert.equal(sanitizeGameplay({ pieceSet: 'pixel' }).pieceSet, 'pixel');
+  assert.equal(sanitizeGameplay({ pieceSet: 'https://evil/x.png' }, { pieceSet: 'modern' }).pieceSet, 'modern');
+  assert.deepEqual(PIECE_SETS.map((s) => s.id).sort(), [...new Set(PIECE_SETS.map((s) => s.id))].sort());
+  assert.equal(PIECE_SETS[0].id, 'outpost');
+  for (const s of PIECE_SETS) assert.equal(sanitizeGameplay({ pieceSet: s.id }).pieceSet, s.id);
 });
 
 test('TOTP matches RFC 6238 test vector and blocks replays', () => {

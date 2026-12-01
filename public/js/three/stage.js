@@ -61,7 +61,7 @@ export class Stage {
     this.orientation = 'w';
     this.cameraMode = '3d';
     this.inset = { right: 0, top: 0, bottom: 0 };
-    this.options = { coords: true, showLegal: true, highlightLast: true, animation: 'normal' };
+    this.options = { coords: true, showLegal: true, highlightLast: true, animation: 'normal', pieceSet: 'outpost' };
     this.interaction = { enabled: false, color: null, turn: 'w', dests: new Map(), premove: false };
     this.selected = null;
     this.press = null;
@@ -108,8 +108,13 @@ export class Stage {
 
   setOptions(o) {
     const coordsChanged = 'coords' in o && o.coords !== this.options.coords;
+    const setChanged = 'pieceSet' in o && o.pieceSet !== this.options.pieceSet;
     Object.assign(this.options, o);
     if (coordsChanged && this.theme) this.board.apply(this.theme, { coords: this.options.coords });
+    if (setChanged) {
+      this.piecesGroup.traverse((m) => { if (m.userData.flat) m.material = this._flatMat(m.userData.type, m.userData.color); });
+      this._dirty = true;
+    }
     this._refreshHighlights();
   }
 
@@ -199,9 +204,10 @@ export class Stage {
   _flatMat(type, color) {
     const spec = color === 'w' ? this.theme?.pieces?.white : this.theme?.pieces?.black;
     const fill = spec?.color || (color === 'w' ? '#f4f1ea' : '#2b2a2e');
-    const key = `${type}${color}${fill}`;
+    const set = this.options.pieceSet || 'outpost';
+    const key = `${set}${type}${color}${fill}`;
     if (!this.flatMats.has(key)) {
-      this.flatMats.set(key, new THREE.MeshBasicMaterial({ map: flatPieceTexture(type, fill), transparent: true, depthWrite: false, toneMapped: false }));
+      this.flatMats.set(key, new THREE.MeshBasicMaterial({ map: flatPieceTexture(type, fill, set), transparent: true, depthWrite: false, toneMapped: false }));
     }
     return this.flatMats.get(key);
   }

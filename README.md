@@ -4,7 +4,7 @@ A free 1v1 chess server with a 3D board. Think of it as a practice server next t
 
 - **3D board, built in code.** Turned Staunton-style pieces and a sculpted knight. Wood, granite, marble, cloud, ocean, ice, slate and metal surfaces are generated on the fly. Five scenes, including a board floating over a sea of clouds.
 - **Twelve board themes, all editable.** Change every surface, piece material, colour and gloss, and the scene. You can upload your own images for the light squares, the dark squares, or the whole board. Pieces take colours, materials and textures, but not uploaded images. Themes can be shared as copy-paste codes, and the panels re-colour themselves to match your board.
-- **Playing:** quick pairing pools with a rating window that widens as you wait, invite links, direct challenges and friends. Rated or casual games with clocks from ½+0 to 180+180, or no clock at all. You get premoves, drag-and-drop or click-to-move, promotion choice or auto-queen, draw offers, abort, resign, rematch, a claim-win button if your opponent leaves, move-history stepping, a 3D board or a flat 2D board with clear piece icons (press V to switch), and synthesised board sounds.
+- **Playing:** quick pairing pools with a rating window that widens as you wait, invite links, direct challenges and friends. Rated or casual games with clocks from ½+0 to 180+180, or no clock at all. You get premoves, drag-and-drop or click-to-move, promotion choice or auto-queen, draw offers, abort, resign, rematch, a claim-win button if your opponent leaves, move-history stepping, a 3D board or a flat 2D board (press V to switch) with five piece sets to choose from in Settings, and synthesised board sounds.
 - **Chat** is on by default, with quick phrases, per-game mute, a default-off setting and blocking.
 - **Profiles** work like chess.com's: picture, username, display name, country flag, location, bio, ratings per speed, win/loss/draw record, recent games with PGN copy, friends, and verified Lichess and Chess.com badges.
 - **Sign-in** uses Google, Lichess or Chess.com through OAuth 2.0 with PKCE. Optional site-level 2FA uses TOTP with replay protection and single-use backup codes.
@@ -46,7 +46,7 @@ Asking for another site's password is the shape of a phishing page. It would als
 | From | Imported | Not available |
 |---|---|---|
 | chess.com public API | Profile picture, username, country, name, location. Ratings seed your starting rating, but only after a verified Chess.com sign-in. | Board theme and premove setting. Chess.com doesn't expose private settings, so players pick a matching preset (*Classic Green* and *Classic Brown* match the usual boards). The public API also caches data for up to 12 hours. |
-| Lichess OAuth (`preference:read`) | Premove, auto-queen, coordinates, animation speed, confirm-resign, legal-move dots, last-move highlight, 2D or 3D board theme and 3D piece set (mapped to the closest preset), username, flag and ratings | Lichess has no profile pictures |
+| Lichess OAuth (`preference:read`) | Premove, auto-queen, coordinates, animation speed, confirm-resign, legal-move dots, last-move highlight, 2D or 3D board theme and 3D piece set (mapped to the closest preset), 2D piece set (pixel, letter and shapes map to Outpost's Pixel, Letters and Modern), username, flag and ratings | Lichess has no profile pictures |
 
 ## Homepage
 
