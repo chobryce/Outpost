@@ -1,0 +1,8 @@
+{
+  "name": "Outpost",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm ci",
+  "postStartCommand": "grep -qs PUBLIC_URL .env || printf 'PUBLIC_URL=https://%s-3000.%s\\nTRUST_PROXY=1\\n' \"$CODESPACE_NAME\" \"$GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN\" >> .env",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "Outpost", "onAutoForward": "notify" } }
+}
