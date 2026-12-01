@@ -7,15 +7,29 @@ const PROVIDERS = [
   ['chesscom', 'Chess.com', 'C'],
 ];
 
-function hero(app) {
-  return h('div.hero', {},
-    h('h1.wordmark', { text: app.config.siteName || 'Outpost' }),
-    h('p.hero-line', { text: '1v1 chess on a board worth looking at. Play a friend or anyone online. Free, with no subscriptions.' }),
-  );
+/** The full site's address, when this is the static preview (set by the preview build). */
+export const fullSiteUrl = () => document.querySelector('meta[name="outpost-full-site"]')?.content || '';
+
+function previewSection() {
+  const full = fullSiteUrl();
+  return h('div.section', {},
+    h('h2.panel-title', { text: 'This is the preview' }),
+    h('p.lede', { text: full
+      ? 'This copy of Outpost runs without its server: the practice board and the board editor work, but there is no sign-in. To sign in and play people, open the full site.'
+      : 'This copy of Outpost runs without its server: the practice board and the board editor work, but there is no sign-in.' }),
+    full ? h('a.btn.btn-primary.btn-block', { href: full, text: 'Open the full site' }) : null);
+}
+
+/** "Google or Lichess", "Google, Lichess or Chess.com": the sign-ins this server actually has. */
+function providerList(prov) {
+  const names = PROVIDERS.filter(([id]) => prov[id]).map(([, label]) => label);
+  if (names.length <= 1) return names[0] || '';
+  return `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`;
 }
 
 /** The sign-in buttons (used by the homepage for signed-out visitors). */
 export function signInSections(app, query) {
+  if (app.preview) return [previewSection()];
   const err = query?.get('error');
   const prov = app.config.providers || {};
   const providerButton = ([id, label, mark]) => {
@@ -24,13 +38,11 @@ export function signInSections(app, query) {
       type: 'button',
       onClick: () => {
         if (enabled) { location.href = `auth/${id}`; return; }
-        setupInfo(id, label);
+        setupInfo(id, label, prov);
       },
-    }, h('span.pmark', { text: mark }), h('span', { text: `Continue with ${label}` }), enabled ? null : h('span.note', { text: 'Not set up yet' }));
+    }, h('span.pmark', { text: mark }), h('span', { text: `Continue with ${label}` }), enabled ? null : h('span.note', { text: 'Not available yet' }));
   };
-  if (app.preview) {
-    return [h('div.section', {}, h('h2.panel-title', { text: 'Preview' }), h('p.lede', { text: 'This copy runs without its server, so sign-in is off. The practice board works.' }), button('Open the practice board', () => { location.hash = '#/'; }, { kind: 'primary' }))];
-  }
+  const via = providerList(prov);
   return [
     h('div.section', {},
       h('h2.panel-title', { text: 'Sign in to play' }),
@@ -38,54 +50,28 @@ export function signInSections(app, query) {
       err ? h('div.error-box', { role: 'alert', text: err, style: { marginBottom: '14px' } }) : null,
       h('div.stack', {}, PROVIDERS.map(providerButton))),
     h('div.section', {},
-      h('p.signin-foot', { text: 'We never see your password. Sign-in, and any two-factor check you have turned on, happens on Google, Lichess or Chess.com. You can add a second factor here too.' })),
+      h('p.signin-foot', { text: `We never see your password. ${via ? `Sign-in, and any two-factor check you have turned on, happens on ${via} itself.` : 'Sign-in happens on the other site itself.'} You can add a second factor here too.` })),
     prov.dev ? devLogin() : null,
   ];
 }
 
+// #/login only redirects (to the homepage or the lobby), but keep a working view for old links.
 export function loginView(app, params, query) {
   return {
     mount() {
       app.idleBoard();
-      const err = query.get('error');
-      const prov = app.config.providers || {};
-      const providerButton = ([id, label, mark]) => {
-        const enabled = Boolean(prov[id]);
-        const b = h('button.btn.btn-block.provider-btn', {
-          type: 'button',
-          onClick: () => {
-            if (enabled) { location.href = `auth/${id}`; return; }
-            setupInfo(id, label);
-          },
-        }, h('span.pmark', { text: mark }), h('span', { text: `Continue with ${label}` }), enabled ? null : h('span.note', { text: 'Not set up yet' }));
-        return b;
-      };
-      const dev = prov.dev ? devLogin() : null;
-      mount(app.panel,
-        h('div.section', {}, hero(app)),
-        h('div.section', {},
-          h('h2.panel-title', { text: 'Sign in to play' }),
-          h('p.lede', { text: 'Use an account you already have. Your chess.com or Lichess profile can be imported once you are in.' }),
-          err ? h('div.error-box', { role: 'alert', text: err, style: { marginBottom: '14px' } }) : null,
-          h('div.stack', {}, PROVIDERS.map(providerButton)),
-        ),
-        h('div.section', {},
-          h('p.signin-foot', { text: 'We never see your password. Sign-in, and any two-factor check you have turned on, happens on Google, Lichess or Chess.com. You can add a second factor here too.' }),
-        ),
-        dev,
-      );
-      if (app.preview) {
-        mount(app.panel, h('div.section', {}, h('h2.panel-title', { text: 'Preview' }), h('p.lede', { text: 'This copy runs without its server, so sign-in is off. The practice board works.' }), button('Open the practice board', () => { location.hash = '#/'; }, { kind: 'primary' })));
-      }
+      mount(app.panel, ...signInSections(app, query));
     },
     unmount() {},
   };
 }
 
-function setupInfo(id, label) {
+function setupInfo(id, label, prov) {
+  const others = providerList({ ...prov, [id]: false, dev: false });
+  const instead = others ? ` For now, sign in with ${others}.` : '';
   const text = id === 'chesscom'
-    ? 'Chess.com sign-in needs an approved OAuth client. The site owner applies through the Chess.com Developer Community, then sets CHESSCOM_CLIENT_ID. Until then, sign in with Google or Lichess and import your chess.com profile in Settings.'
-    : `${label} sign-in isn't configured on this server yet. The site owner needs to add its OAuth client ID and secret (see the README).`;
+    ? `Chess.com only lets sites it has approved use its sign-in, and Outpost isn't on that list yet.${instead} Once you're in, you can import your chess.com profile from Settings.`
+    : `${label} sign-in isn't turned on on this server.${instead}`;
   modal({ title: `${label} sign-in`, body: h('p', { text }), actions: [['Close', null, 'primary']] });
 }
 

@@ -83,9 +83,16 @@ export class GlassWordmark {
     await document.fonts?.ready;
     if (this.disposed) return;
     const m = this._measure();
-    if (!m) return; // wrapped onto two lines, or a character the cut doesn't have: keep the HTML text
+    if (!m) return; // wrapped onto two lines: keep the HTML text
+    // Space the letters from the font's own advances and the heading's letter-spacing, so the glass
+    // is right even if the browser drew the (now invisible) heading in a fallback font.
+    const data = font.data;
+    const chars = [...m.text];
+    if (chars.some((ch) => !data.glyphs[ch])) return; // a character the cut doesn't have
+    let pen = 0;
+    const placed = chars.map((ch) => { const x = pen; pen += data.glyphs[ch].ha / data.resolution + m.spacing; return { ch, x }; });
     const parts = [];
-    m.chars.forEach(({ ch, x }) => {
+    placed.forEach(({ ch, x }) => {
       if (!ch.trim()) return;
       const g = new THREE.ExtrudeGeometry(font.generateShapes(ch, 1), {
         depth: THICK, curveSegments: 9, bevelEnabled: true, bevelThickness: BEVEL, bevelSize: BEVEL * 0.7, bevelSegments: 1,
@@ -118,7 +125,7 @@ export class GlassWordmark {
     this.stage._dirty = true;
   }
 
-  /** Where the browser laid out each letter (kerning and letter-spacing included), in em. */
+  /** Where the heading sits: its left edge, baseline, font size and letter-spacing. */
   _measure() {
     const node = [...this.el.childNodes].find((n) => n.nodeType === Node.TEXT_NODE);
     if (!node || !node.length) return null;
@@ -136,8 +143,8 @@ export class GlassWordmark {
     this.el.append(probe);
     const baseY = probe.getBoundingClientRect().bottom;
     probe.remove();
-    const text = node.data;
-    return { fs, x0: rects[0].left, baseY, chars: [...text].map((ch, i) => ({ ch, x: (rects[i].left - rects[0].left) / fs })) };
+    const ls = parseFloat(getComputedStyle(this.el).letterSpacing);
+    return { fs, x0: this.el.getBoundingClientRect().left, baseY, text: node.data, spacing: Number.isFinite(ls) ? ls / fs : 0 };
   }
 
   /** Put the glass exactly over the HTML text: same corner, same size. */

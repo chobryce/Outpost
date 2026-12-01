@@ -216,6 +216,9 @@ export function mapLichessPrefs(prefs = {}) {
   if (typeof prefs.highlight === 'boolean') gameplay.highlightLast = prefs.highlight;
   if (typeof prefs.destination === 'boolean') gameplay.showLegal = prefs.destination;
   if (prefs.soundSet === 'silent') gameplay.sound = false;
+  // Lichess 2D piece sets that have a close Outpost match; everything else keeps the default.
+  const set2d = { pixel: 'pixel', letter: 'letters', shapes: 'modern' }[prefs.pieceSet];
+  if (set2d) gameplay.pieceSet = set2d;
 
   const themeId = (prefs.is3d && LICHESS_3D[prefs.theme3d]) || LICHESS_BOARD[prefs.theme] || DEFAULT_THEME_ID;
   const theme = structuredClone(presetById(themeId).theme);

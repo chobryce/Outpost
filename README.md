@@ -1,17 +1,26 @@
 # Outpost
 
-A free 1v1 chess server with a 3D board. Think of it as a practice server next to the big sites: sign in with an account you already have, then play a friend or anyone online. There are no subscriptions, no ads and no engine reviews. When a game ends you get a PGN to paste into chess.com or Lichess.
+**A 1v1 chess practice server with a 3D board.** Think of it like a practice server in a game, next to the big sites: warm up before your rated games on chess.com or Lichess, try out an opening on a friend, or just play a chill game. It's free, with no subscriptions, no ads and no engine reviews. When a game ends you get a PGN to paste into chess.com or Lichess.
 
-https://chobryce.github.io/Outpost/play
+- **Play:** [chobryce.github.io/Outpost/play](https://chobryce.github.io/Outpost/play/) takes you to the live server. It runs on a GitHub Codespace, so it's only up while that codespace is running.
+- **Preview:** [chobryce.github.io/Outpost](https://chobryce.github.io/Outpost/) is an always-on copy without the server: the practice board and the board editor work, sign-in doesn't.
+- **Sign in** with **Google** or **Lichess**. Chess.com sign-in is built but stays off until Chess.com approves the app; in the meantime you can import your chess.com profile from Settings.
 
-- **3D board, built in code.** Turned Staunton-style pieces and a sculpted knight. Wood, granite, marble, cloud, ocean, ice, slate and metal surfaces are generated on the fly. Five scenes, including a board floating over a sea of clouds.
+## What's in it
+
+- **3D board, built in code.** Turned Staunton-style pieces and a sculpted knight, with wood, granite, marble, cloud, ocean, ice, slate and metal surfaces generated on the fly. Five scenes, including a board floating over a sea of clouds.
+- **A real 2D board too.** Press **V** in a game, or pick 2D as your default view. It uses flat piece icons like the big sites, with five sets to choose from in Settings, Board: Outpost (the default), Modern, Sticker, Pixel and Letters. They're all original artwork and take their colours from your board.
 - **Twelve board themes, all editable.** Change every surface, piece material, colour and gloss, and the scene. You can upload your own images for the light squares, the dark squares, or the whole board. Pieces take colours, materials and textures, but not uploaded images. Themes can be shared as copy-paste codes, and the panels re-colour themselves to match your board.
-- **Playing:** quick pairing pools with a rating window that widens as you wait, invite links, direct challenges and friends. Rated or casual games with clocks from ½+0 to 180+180, or no clock at all. You get premoves, drag-and-drop or click-to-move, promotion choice or auto-queen, draw offers, abort, resign, rematch, a claim-win button if your opponent leaves, move-history stepping, a 3D board or a flat 2D board (press V to switch) with five piece sets to choose from in Settings, and synthesised board sounds.
+- **Playing:** quick pairing pools with a rating window that widens as you wait, invite links, direct challenges and friends. Rated or casual games with clocks from 15 seconds to 3 hours a side and increments up to 60 seconds, or no clock at all. You get premoves, drag-and-drop or click-to-move, promotion choice or auto-queen, draw offers, abort, resign, rematch, a claim-win button if your opponent leaves, move-history stepping, arrows and highlights drawn with the right mouse button, and synthesised board sounds.
+- **Ratings** use Glicko-2, like Lichess. New players pick their level instead of everyone starting at 1500, and the first few games move a rating a lot (see [Ratings](#ratings)).
 - **Chat** is on by default, with quick phrases, per-game mute, a default-off setting and blocking.
-- **Profiles** work like chess.com's: picture, username, display name, country flag, location, bio, ratings per speed, win/loss/draw record, recent games with PGN copy, friends, and verified Lichess and Chess.com badges.
-- **Sign-in** uses Google, Lichess or Chess.com through OAuth 2.0 with PKCE. Optional site-level 2FA uses TOTP with replay protection and single-use backup codes.
-- **Imports:** your chess.com public profile (picture, username, country, name, location) and your Lichess preferences (premove, auto-queen, coordinates, animation, 2D or 3D board).
-- **Practice board:** play both sides offline. It also powers the serverless preview build.
+- **Profiles** work like chess.com's: picture, username, display name, country flag, location, bio, ratings per speed, win/loss/draw record, recent games with PGN copy, friends, rank and title badges, and verified Lichess and Chess.com badges.
+- **Player search** by any part of a name, forgiving small typos.
+- **Ranks, titles and moderation:** Owner, Admin, Helper, Media and Cool badges; GM, IM, FM and CM titles; warnings, mutes, bans with public reasons, appeals, reports and an Inbox (see [Ranks, titles and moderation](#ranks-titles-and-moderation)).
+- **A glass homepage.** The Outpost wordmark is cut-crystal 3D glass that bends and splits the board behind it, tilts toward your pointer and ripples when you click it.
+- **Sign-in** uses OAuth 2.0 with PKCE, so Outpost never sees a password. Optional site-level 2FA uses TOTP with replay protection and single-use backup codes.
+- **Imports:** your chess.com public profile (picture, username, country, name, location) and your Lichess preferences (premove, auto-queen, coordinates, animation, board theme and piece set).
+- **Practice board:** play both sides offline. It also powers the serverless preview.
 
 ## Run it
 
@@ -31,7 +40,7 @@ npm start          # production mode
 
 ## Sign-in setup
 
-Copy `.env.example` to `.env`.
+Copy `.env.example` to `.env`. On the live Outpost server, Google and Lichess are on and Chess.com is waiting for approval. A button for a sign-in that isn't set up says "Not available yet" and explains what to use instead.
 
 | Provider | What you do |
 |---|---|
@@ -55,6 +64,8 @@ Asking for another site's password is the shape of a phishing page. It would als
 The logo opens the homepage: what Outpost is (a practice server next to chess.com and Lichess), sign-in for visitors, and for players a map of the site: play, the practice board, players, friends, profile, inbox, settings and, for staff, the Staff page.
 
 The big wordmark over the board is real 3D glass, drawn in the board scene: cut-crystal letters that bend the board and sky behind them and split light into rainbow fringes. They tilt toward your pointer with a highlight that follows it, and a click sends a ripple through the glass (no tilt or ripple with reduced motion on). The letters come from the site's own font, Archivo, at the wordmark's weight and width; `scripts/build-wordmark-font.py` regenerates them. The HTML heading stays underneath, see-through, for screen readers, and shows normally if WebGL can't draw the glass.
+
+Shared links show a preview card (title, description and `public/og.jpg`, a picture of the homepage). The server fills in its own address so the card works anywhere; `node scripts/og-image.mjs` re-renders the picture.
 
 ## Ratings
 
@@ -90,6 +101,22 @@ Set `OWNER_EMAILS=you@gmail.com` in `.env` and restart. Whoever signs in with th
 - **Bans** need a reason category (fair play, abuse, spam, impersonation, legal, other) and a length: a preset or an exact end date. The profile stays up with "Banned: <category>" and a formal notice; the written staff note is only shown to staff and the player. A ban signs the player out everywhere and counts as a resignation in a game in progress.
 - **Appeals:** a muted player appeals from the chat box or their menu. A banned player who tries to sign in lands on an appeal page instead (a two-hour pass, no session). Staff see appeals under **Appeals** (helpers get mute appeals, admins and the owner get both) and can accept, deny, or **push to automated support**. The automated review is a fixed rulebook, not an AI: permanent punishments go back to a person; appeals without a real explanation are denied; repeat offenders (two earlier bans or mutes in 90 days, or three warnings) are denied; if half the time is served it's lifted; otherwise the time left is halved. After any decision except "lifted", the next appeal has to wait 24 hours.
 
+## Hosting on GitHub (no domain needed)
+
+This is how the live server runs today:
+
+1. **Codespace:** open the repo in a GitHub Codespace (the `.devcontainer` installs everything and writes `PUBLIC_URL` and `TRUST_PROXY=1` into `.env`). Add the Google keys and `OWNER_EMAILS` to `.env`, run `npm start`, and set port 3000 to **Public** in the Ports tab.
+2. **Google sign-in:** add `<PUBLIC_URL>/auth/google/callback` as an authorized redirect URI on the Google OAuth client.
+3. **A short link:** `play/index.html` forwards `chobryce.github.io/Outpost/play/` to the codespace's address. Update it if the codespace changes.
+4. **The preview:** GitHub Pages serves the repo root, which holds a static build of the client. Rebuild it after client changes:
+
+   ```bash
+   PREVIEW_URL=https://chobryce.github.io/Outpost FULL_SITE_URL=https://chobryce.github.io/Outpost/play/ npm run build:preview
+   cp -r dist/preview/. .
+   ```
+
+A codespace stops after a stretch with no typing, mouse or terminal activity (30 minutes by default; up to 4 hours under GitHub Settings, Codespaces, Default idle timeout), and the site goes down with it. Games in progress are saved and resume when it's started again. For a server that's always on, use a host from [Deploy](#deploy).
+
 ## Deploy
 
 Any Node host with a **persistent disk** and WebSockets works: a VPS, Fly.io, Railway or Render. The SQLite file and uploads live in `DATA_DIR`.
@@ -123,17 +150,21 @@ It's a single process holding the game state in memory, which is plenty for a co
 
 ```
 server/            Express + ws. index.js (CSP, static, boot), api.js (REST), games.js (hub: pools,
-                   challenges, clocks, chat, ratings), auth/ (sessions, OAuth providers, TOTP), db.js
+                   challenges, clocks, chat), rating.js (Glicko-2), auth/ (sessions, OAuth, TOTP),
+                   moderation.js, appeals.js, reports.js, notices.js (Inbox), staff.js, db.js
 public/js/shared/  Code shared by server and browser: game rules and clocks, PGN, themes, constants
-public/js/three/   3D engine: stage (camera, picking, drag-and-drop, animation), pieces, board,
-                   procedural textures, sky and environment shaders
-public/js/ui/      App views: login, lobby, game, profile, friends, settings and theme editor
-test/              node:test suites;  scripts/  headless-Chrome screenshots, preview build
+public/js/three/   3D engine: stage (camera, picking, drag-and-drop, arrows, animation), pieces,
+                   board, flat-pieces (2D icon sets), wordmark (glass title), textures, sky shaders
+public/js/ui/      App views: home, lobby, game, profile, players, friends, inbox, staff, settings
+test/              node:test suites
+scripts/           preview build, link-preview image, wordmark font, screenshots, `npm run users`
+play/, js/, css/,  GitHub Pages: the /play link and the static preview build
+index.html
 ```
 
 ## Not included (on purpose, or not yet)
 
 - Engine analysis and game review. Use the PGN with chess.com's Analysis or lichess.org/paste.
-- Spectator chat, tournaments and puzzles.
-- Glicko-2. Ratings are Elo with a provisional K-factor.
-- Arrows and circles on the board, and takebacks.
+- Spectator chat (anyone can watch a game from its link, but chat is only for the two players), tournaments and puzzles.
+- Takebacks.
+- Chess.com sign-in on the live server, until Chess.com approves the app.

@@ -2,6 +2,7 @@ import { h, mount, button, toggle, segmented, toast, modal, avatar, flag, icon, 
 import { api } from '../../net.js';
 import { QUICK_PAIRS, parseTc, tcLabel, speedOf, SPEED_LABEL, SKILL_LEVELS } from '../../shared/constants.js';
 import { PRESETS, presetById } from '../../shared/themes.js';
+import { fullSiteUrl } from './login.js';
 
 const MINUTES = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180];
 const INCREMENTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 45, 60];
@@ -215,7 +216,9 @@ export function lobbyView(app, params) {
         active,
         levelSection(app, () => this.mount()),
         quickSection(),
-        app.preview ? h('div.section', {}, h('h3.section-title', { text: 'Online play' }), h('p.small.muted', { text: 'Matchmaking, friends, chat and profiles run on the Outpost server. Start it with npm start to play people.', style: { margin: 0 } })) : friendSection(),
+        app.preview ? h('div.section', {}, h('h3.section-title', { text: 'Online play' }),
+          h('p.small.muted', { text: 'Matchmaking, friends, chat and profiles are on the full site. This preview is the practice board and the board editor.', style: { margin: fullSiteUrl() ? '0 0 10px' : 0 } }),
+          fullSiteUrl() ? h('a.btn.btn-primary.btn-block', { href: fullSiteUrl(), text: 'Open the full site' }) : null) : friendSection(),
         app.preview ? null : friendsOnlineSection(),
         app.preview ? null : practiceSection(),
       );

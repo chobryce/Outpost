@@ -144,8 +144,9 @@ function rook() {
 
 function bishop() {
   const SEG = 160;
+  // A tall, pointed mitre: from any angle it reads as a bishop, never as a big pawn.
   const mitre = join(
-    spline([[0.104, 0.655], [0.122, 0.69], [0.148, 0.74], [0.152, 0.775], [0.138, 0.82], [0.104, 0.865], [0.056, 0.9], [0.03, 0.915]], 80),
+    spline([[0.1, 0.655], [0.118, 0.69], [0.142, 0.745], [0.149, 0.795], [0.138, 0.855], [0.106, 0.91], [0.062, 0.956], [0.028, 0.982]], 80),
   );
   const pts = join(
     base(0.31, 0.16, 0.2),
@@ -153,20 +154,20 @@ function bishop() {
     collar(0.104, 0.55, 0.178, 0.08),
     [[0.1, 0.645]],
     mitre,
-    [[0.026, 0.93]],
-    arc(0, 0.962, 0.04, -50, 90, 12),
+    [[0.022, 0.996]],
+    arc(0, 1.034, 0.046, -55, 90, 12),
   );
   const g = lathe(pts, SEG);
   // Carve the mitre slit: push vertices near a tilted plane inward on the front half.
   const pos = g.attributes.position;
   const n = new THREE.Vector3(0, Math.cos(38 * DEG), Math.sin(38 * DEG)).normalize();
-  const c = new THREE.Vector3(0, 0.785, 0);
-  const halfW = 0.017;
-  const depth = 0.08;
+  const c = new THREE.Vector3(0, 0.81, 0);
+  const halfW = 0.021;
+  const depth = 0.09;
   const p = new THREE.Vector3();
   for (let i = 0; i < pos.count; i++) {
     p.fromBufferAttribute(pos, i);
-    if (p.y < 0.68 || p.y > 0.9) continue;
+    if (p.y < 0.68 || p.y > 0.95) continue;
     const d = p.clone().sub(c).dot(n);
     if (Math.abs(d) > halfW) continue;
     const front = THREE.MathUtils.smoothstep(p.x, -0.035, 0.03);
@@ -178,6 +179,8 @@ function bishop() {
     pos.setXYZ(i, (p.x / r) * nr, p.y, (p.z / r) * nr);
   }
   fixLatheNormals(g, pts.length, SEG);
+  // Turn the slit to face the bishop's own player (white looks from +z; black pieces are turned round).
+  g.rotateY(-Math.PI / 2);
   return g;
 }
 
@@ -312,13 +315,22 @@ function knight() {
 const BUILDERS = { p: pawn, r: rook, n: knight, b: bishop, q: queen, k: king };
 let cache = null;
 
+/** Pieces are drawn a little larger than a real set's proportions so they read well on screen. */
+const PIECE_SCALE = 1.08;
+
 /** Geometries for all six piece types (built once, shared by every mesh). */
 export function pieceGeometries() {
   if (!cache) {
     cache = {};
-    for (const [t, fn] of Object.entries(BUILDERS)) cache[t] = fn();
+    for (const [t, fn] of Object.entries(BUILDERS)) {
+      const g = fn();
+      g.scale(PIECE_SCALE, PIECE_SCALE, PIECE_SCALE);
+      g.computeBoundingBox();
+      g.computeBoundingSphere();
+      cache[t] = g;
+    }
   }
   return cache;
 }
 
-export const PIECE_HEIGHT = { p: 0.67, r: 0.74, n: 0.95, b: 1.0, q: 1.18, k: 1.33 };
+export const PIECE_HEIGHT = Object.fromEntries(Object.entries({ p: 0.67, r: 0.74, n: 0.95, b: 1.08, q: 1.18, k: 1.33 }).map(([k, v]) => [k, +(v * PIECE_SCALE).toFixed(3)]));

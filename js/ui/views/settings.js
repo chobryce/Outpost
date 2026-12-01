@@ -2,7 +2,8 @@ import { h, mount, button, toggle, segmented, toast, modal, avatar, flag, countr
 import { api } from '../../net.js';
 import { applyChrome } from '../palette.js';
 import { sound } from '../../game/sound.js';
-import { LIMITS } from '../../shared/constants.js';
+import { LIMITS, PIECE_SETS } from '../../shared/constants.js';
+import { pieceIconCanvas } from '../../three/flat-pieces.js';
 import { PRESETS, presetById, sanitizeTheme, SQUARE_KINDS, SURFACE_KINDS, PIECE_KINDS, ENV_KINDS, KIND_LABEL, ENV_LABEL } from '../../shared/themes.js';
 import { swatch } from './lobby.js';
 
@@ -97,7 +98,7 @@ export function settingsView(app, params, query) {
     let t = null;
     const preview = () => {
       clearTimeout(t);
-      t = setTimeout(() => { applyChrome(draft, draftId); app.stage.setTheme(draft); }, 110);
+      t = setTimeout(() => { applyChrome(draft, draftId); app.stage.setTheme(draft); renderSets(); }, 110);
     };
     const changed = () => { draftId = 'custom'; preview(); renderPresets(); };
     cleanup = () => {
@@ -105,6 +106,34 @@ export function settingsView(app, params, query) {
       applyChrome(app.settings.theme, app.settings.themeId);
       app.stage.setTheme(app.settings.theme);
     };
+
+    // 2D piece sets: drawn in the draft's piece colours on its squares; choosing one saves straight away.
+    const setGrid = h('div.piece-sets');
+    function renderSets() {
+      const cur = app.settings.gameplay.pieceSet || 'outpost';
+      const sq = (s) => (s.kind === 'image' ? '#888888' : s.color);
+      const light = sq(draft.board.light);
+      const dark = sq(draft.board.dark);
+      mount(setGrid, PIECE_SETS.map((s) => {
+        const strip = h('span.piece-set-strip', { 'aria-hidden': 'true' });
+        ['k', 'q', 'r', 'b', 'n', 'p'].forEach((type, i) => {
+          strip.append(h('span', { style: { background: i % 2 ? dark : light } }, pieceIconCanvas(type, i % 2 ? draft.pieces.black.color : draft.pieces.white.color, s.id, 80)));
+        });
+        const on = s.id === cur;
+        return h(`button.preset.piece-set${on ? '.active' : ''}`, {
+          type: 'button', 'aria-pressed': on ? 'true' : 'false',
+          onClick: async () => {
+            if (on) return;
+            try {
+              await app.saveSettings({ gameplay: { ...app.settings.gameplay, pieceSet: s.id } });
+              preview(); // saving re-applies the saved board; put the unsaved draft back on screen
+            } catch (e) { toast(e.message, { kind: 'error' }); }
+          },
+        }, strip,
+        h('span.piece-set-name', {}, h('span.preset-name', { text: s.name }), s.id === PIECE_SETS[0].id ? h('span.set-default', { text: 'Default' }) : null),
+        h('span.small.muted', { text: s.blurb }));
+      }));
+    }
 
     const presetGrid = h('div.theme-grid');
     function renderPresets() {
@@ -233,11 +262,15 @@ export function settingsView(app, params, query) {
 
     renderPresets();
     renderEditor();
+    renderSets();
     shell(
       h('div.section', {},
         h('h2.panel-title', { text: 'Board & pieces' }),
         h('p.lede', { text: 'Pick a set, then change anything: materials, colours, your own square images, the scene. The board updates as you go.' }),
         presetGrid),
+      h('div.section', {}, h('h3.section-title', { text: '2D piece set' }),
+        h('p.small.muted', { style: { margin: '0 0 10px' }, text: 'The pieces on the 2D board (press V in a game to switch views). They take their colours from your board above. Saves straight away.' }),
+        setGrid),
       h('div.section', {}, h('h3.section-title', { text: 'Customise' }), editor,
         h('div.row', { style: { marginTop: '12px' } }, button('Copy theme code', shareCode, { kind: 'ghost', iconName: 'copy' }), button('Paste theme code', pasteCode, { kind: 'ghost' }))),
       h('div.sticky-actions', {}, button('Save board', saveTheme, { kind: 'primary' }), button('Revert', () => { draft = structuredClone(app.settings.theme); draftId = app.settings.themeId; renderPresets(); renderEditor(); preview(); }, { kind: 'ghost' })),
@@ -261,7 +294,7 @@ export function settingsView(app, params, query) {
         toggle(g.coords, (v) => set('coords', v), 'Coordinates on the frame'),
         toggle(g.confirmResign, (v) => set('confirmResign', v), 'Confirm before resigning'),
         field('Piece animation', segmented([['none', 'Off'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']], g.animation, (v) => set('animation', v), { name: 'anim' })),
-        field('Default view in games', segmented([['3d', '3D', 'cube'], ['top', 'Top-down', 'top']], g.camera, (v) => set('camera', v), { name: 'cam' })),
+        field('Default view in games', segmented([['3d', '3D', 'cube'], ['top', '2D', 'top']], g.camera, (v) => set('camera', v), { name: 'cam' })),
       ),
       h('div.section', {}, h('h3.section-title', { text: 'Sound & chat' }),
         toggle(g.sound, (v) => { set('sound', v); if (v) setTimeout(() => sound.play('move'), 50); }, 'Board sounds'),
@@ -300,7 +333,7 @@ export function settingsView(app, params, query) {
         );
       } else {
         mount(twofa,
-          h('p', { style: { margin: '0 0 12px' }, text: 'Add a code from an authenticator app (1Password, Google Authenticator, Authy…) to every sign-in here, on top of your Google, Lichess or Chess.com login.' }),
+          h('p', { style: { margin: '0 0 12px' }, text: 'Add a code from an authenticator app (1Password, Google Authenticator, Authy…) to every sign-in here, on top of your usual sign-in.' }),
           button('Set up two-factor', setup2fa, { kind: 'primary', iconName: 'shield' }));
       }
     };
@@ -441,7 +474,7 @@ export function settingsView(app, params, query) {
       ),
       h('div.section', {},
         h('h3.section-title', { text: 'Import from Lichess' }),
-        h('p.small', { style: { margin: '0 0 12px' }, text: 'Lichess shares your preferences with apps you approve: premoves, auto-queen, coordinates, animation speed and your board (2D or 3D). We read them once and revoke access straight away.' }),
+        h('p.small', { style: { margin: '0 0 12px' }, text: 'Lichess shares your preferences with apps you approve: premoves, auto-queen, coordinates, animation speed, your board theme and your piece set. We read them once and revoke access straight away.' }),
         prov.lichess ? button('Import Lichess preferences', () => { location.href = 'auth/lichess?intent=import'; }, { kind: 'primary' }) : h('p.small.muted', { text: 'Lichess sign-in is turned off on this server.' }),
       ),
       h('div.section', {},

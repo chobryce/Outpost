@@ -145,6 +145,7 @@ a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset:
 .btn-danger { color: var(--danger); }
 .btn-danger:hover:not(:disabled) { border-color: var(--danger); }
 .btn-block { width: 100%; }
+a.btn { text-decoration: none; justify-content: center; }
 .btn-lg { min-height: 48px; font-size: 16px; }
 .btn-icon { width: 38px; padding: 0; }
 

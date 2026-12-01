@@ -296,7 +296,8 @@ class App {
     else if (name === 'appeal') params = { token: parts[1] || '' };
     else if (name === 'staff') params = { tab: parts[1] || 'reports' };
     else if (name === 'appeals') { name = 'staff'; params = { tab: 'appeals' }; }
-    if (!name) name = 'lobby';
+    // The static preview opens on the homepage (it has a stand-in player, so it would land on Play).
+    if (!name) name = this.preview && !location.hash ? 'home' : 'lobby';
 
     const needsAuth = !['login', 'twofa', 'appeal', 'home'].includes(name);
     if (this.mfaPending && name !== 'twofa') { location.hash = '#/2fa'; return; }

@@ -333,7 +333,7 @@ export function settingsView(app, params, query) {
         );
       } else {
         mount(twofa,
-          h('p', { style: { margin: '0 0 12px' }, text: 'Add a code from an authenticator app (1Password, Google Authenticator, Authy…) to every sign-in here, on top of your Google, Lichess or Chess.com login.' }),
+          h('p', { style: { margin: '0 0 12px' }, text: 'Add a code from an authenticator app (1Password, Google Authenticator, Authy…) to every sign-in here, on top of your usual sign-in.' }),
           button('Set up two-factor', setup2fa, { kind: 'primary', iconName: 'shield' }));
       }
     };
@@ -474,7 +474,7 @@ export function settingsView(app, params, query) {
       ),
       h('div.section', {},
         h('h3.section-title', { text: 'Import from Lichess' }),
-        h('p.small', { style: { margin: '0 0 12px' }, text: 'Lichess shares your preferences with apps you approve: premoves, auto-queen, coordinates, animation speed and your board (2D or 3D). We read them once and revoke access straight away.' }),
+        h('p.small', { style: { margin: '0 0 12px' }, text: 'Lichess shares your preferences with apps you approve: premoves, auto-queen, coordinates, animation speed, your board theme and your piece set. We read them once and revoke access straight away.' }),
         prov.lichess ? button('Import Lichess preferences', () => { location.href = 'auth/lichess?intent=import'; }, { kind: 'primary' }) : h('p.small.muted', { text: 'Lichess sign-in is turned off on this server.' }),
       ),
       h('div.section', {},

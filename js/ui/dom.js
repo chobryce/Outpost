@@ -1,4 +1,5 @@
 // Tiny DOM toolkit. All user-provided text goes through textContent — never innerHTML.
+import { RANKS, titleInfo } from '../shared/constants.js';
 
 export function h(tag, props = {}, ...children) {
   const [name, ...classes] = tag.split('.');
@@ -67,6 +68,11 @@ const ICONS = {
   edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
   menu: 'M4 7h16M4 12h16M4 17h16',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5a1.5 1.5 0 1 0 0-.01',
+  warn: 'M12 4l9 16H3zM12 10v4.5M12 17.5v.01',
+  search: 'M10.5 17.5a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4.5-4.5',
+  board: 'M4 4h16v16H4zM12 4v16M4 12h16',
+  inbox: 'M4 13l2.5-8h11l2.5 8v6H4zM4 13h5l1 2.5h4l1-2.5h5',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 4v4M16 4v4',
 };
 
 export function icon(name, size = 18) {
@@ -151,6 +157,39 @@ export function avatar(user, size = 36) {
     el.style.background = `hsl(${hue(user?.username || '')} 42% 42%)`;
   }
   return el;
+}
+
+/**
+ * Join dates the owner sets are stored at noon UTC so they read as that exact day; real
+ * sign-up times are shown in the viewer's own time zone.
+ */
+export const isSetDate = (ts) => ts % 86_400_000 === 43_200_000;
+export function fmtJoined(ts) {
+  return new Date(ts).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric', ...(isSetDate(ts) ? { timeZone: 'UTC' } : {}) });
+}
+
+/** Site rank badge (Owner, Admin, …). The shine plays on hover. */
+export function rankBadge(id) {
+  const r = RANKS[id];
+  if (!r) return null;
+  return h(`span.rank.rank-${id}`, { title: `${r.label}: ${r.blurb}`, text: r.label });
+}
+
+/** Chess-style title (GM gold, IM silver, FM bronze, CM steel, custom neutral). */
+export function titleTag(t) {
+  const info = titleInfo(t);
+  if (!info) return null;
+  return h(`span.title-tag.title-${info.tier}`, { title: info.name === 'Custom title' ? t : info.name, text: t });
+}
+
+/** [rank badges][title] name — used everywhere a player's name appears. */
+export function nameTag(user, { link = true, text = null, maxRanks = Infinity } = {}) {
+  const name = text ?? user?.username ?? '';
+  const ranks = (user?.ranks || []).slice(0, maxRanks).map(rankBadge);
+  const label = link && user?.username
+    ? h('a.name-link', { href: `#/@/${encodeURIComponent(user.username)}`, text: name })
+    : h('span.name-text', { text: name });
+  return h('span.name-tag', {}, ranks, titleTag(user?.title), label);
 }
 
 export function button(label, onClick, { kind = '', iconName = null, title = null, disabled = false, type = 'button' } = {}) {

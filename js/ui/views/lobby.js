@@ -1,7 +1,8 @@
-import { h, mount, button, toggle, segmented, toast, modal, avatar, flag, icon, copyText, timeAgo, field, select } from '../dom.js';
+import { h, mount, button, toggle, segmented, toast, modal, avatar, flag, icon, copyText, timeAgo, field, select, nameTag } from '../dom.js';
 import { api } from '../../net.js';
-import { QUICK_PAIRS, parseTc, tcLabel, speedOf, SPEED_LABEL } from '../../shared/constants.js';
+import { QUICK_PAIRS, parseTc, tcLabel, speedOf, SPEED_LABEL, SKILL_LEVELS } from '../../shared/constants.js';
 import { PRESETS, presetById } from '../../shared/themes.js';
+import { fullSiteUrl } from './login.js';
 
 const MINUTES = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180];
 const INCREMENTS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 45, 60];
@@ -167,7 +168,7 @@ export function lobbyView(app, params) {
           h('div.row', {}, avatar(c.to, 28), h('span', { style: { flex: 1 } }, `Waiting for ${c.to.username} to accept (${tc})`), button('Cancel', () => app.socket.send({ t: 'cancelChallenge', id: c.id }), { kind: 'ghost' })));
       }
       return h('div.challenge-card', {},
-        h('div.row', {}, avatar(c.from, 28), h('span', { style: { flex: 1 } }, `${c.from.username} challenges you, ${tc}`)),
+        h('div.row', {}, avatar(c.from, 28), h('span', { style: { flex: 1 } }, nameTag(c.from), ` challenges you, ${tc}`)),
         h('div.row', {}, button('Decline', () => app.socket.send({ t: 'declineChallenge', id: c.id })), button('Accept', () => app.socket.send({ t: 'acceptChallenge', id: c.id }), { kind: 'primary' })));
     });
     mount(els.challenges, cards.length ? h('div', { style: { marginTop: '14px' } }, cards) : null);
@@ -191,7 +192,7 @@ export function lobbyView(app, params) {
     if (!friends.length) { mount(els.friends, h('p.empty', { text: 'No friends yet. Add people from their profile or the Friends page.' })); return; }
     mount(els.friends, friends.slice(0, 8).map((f) => h('div.list-row', {},
       avatar(f, 34),
-      h('div.grow', {}, h('div.name', {}, f.online ? h('i.dot-online', { title: 'Online' }) : null, h('a', { href: `#/@/${encodeURIComponent(f.username)}`, text: f.username }), f.country ? h('span', { text: flag(f.country) }) : null),
+      h('div.grow', {}, h('div.name', {}, f.online ? h('i.dot-online', { title: 'Online' }) : null, nameTag(f), f.country ? h('span', { text: flag(f.country) }) : null),
         h('div.meta', { text: f.playing ? 'Playing now' : f.online ? 'Online' : `Last seen ${timeAgo(f.lastSeen)}` })),
       f.playing ? button('Watch', () => { location.hash = `#/game/${f.playing}`; }, { kind: 'ghost', iconName: 'eye' })
         : f.online ? button('Challenge', () => challengeDialog(app, f.username)) : null,
@@ -213,8 +214,11 @@ export function lobbyView(app, params) {
         : null;
       mount(app.panel,
         active,
+        levelSection(app, () => this.mount()),
         quickSection(),
-        app.preview ? h('div.section', {}, h('h3.section-title', { text: 'Online play' }), h('p.small.muted', { text: 'Matchmaking, friends, chat and profiles run on the Outpost server. Start it with npm start to play people.', style: { margin: 0 } })) : friendSection(),
+        app.preview ? h('div.section', {}, h('h3.section-title', { text: 'Online play' }),
+          h('p.small.muted', { text: 'Matchmaking, friends, chat and profiles are on the full site. This preview is the practice board and the board editor.', style: { margin: fullSiteUrl() ? '0 0 10px' : 0 } }),
+          fullSiteUrl() ? h('a.btn.btn-primary.btn-block', { href: fullSiteUrl(), text: 'Open the full site' }) : null) : friendSection(),
         app.preview ? null : friendsOnlineSection(),
         app.preview ? null : practiceSection(),
       );
@@ -256,13 +260,39 @@ export function joinView(app, params) {
       const youPlay = c.color === 'random' ? 'a random colour' : c.color === 'white' ? 'Black' : 'White';
       mount(app.panel, h('div.section', {},
         h('h2.panel-title', { text: mine ? 'Your invite link' : `${c.from.username} invites you to play` }),
-        h('div.preview-card', { style: { margin: '12px 0' } }, avatar(c.from, 44), h('div', {}, h('div', { style: { fontWeight: 680 }, text: c.from.username }), h('div.small.muted', { text: `${tcLabel(parseTc(c.tc))} ${c.rated ? 'rated' : 'casual'}, you play ${youPlay}` }))),
+        h('div.preview-card', { style: { margin: '12px 0' } }, avatar(c.from, 44), h('div', {}, h('div', { style: { fontWeight: 680 } }, nameTag(c.from, { link: false })), h('div.small.muted', { text: `${tcLabel(parseTc(c.tc))} ${c.rated ? 'rated' : 'casual'}, you play ${youPlay}` }))),
         mine ? h('p.lede', { text: 'Send this page’s address to a friend. The game starts when they accept.' })
           : h('div.row', {}, button('Not now', () => { location.hash = '#/'; }), button('Accept and play', () => app.socket.send({ t: 'acceptChallenge', id: c.id }), { kind: 'primary' })),
       ));
     },
     unmount() { this.off?.(); },
   };
+}
+
+/** "What's your level?": sets the starting rating for every speed, once, before any rated game. */
+function levelPicker(app, onPicked) {
+  let pick = null;
+  const opts = h('div.level-grid', {}, SKILL_LEVELS.map((lv) => h('button.level', {
+    type: 'button',
+    onClick: (e) => { pick = lv.id; for (const b of opts.children) b.classList.toggle('active', b === e.currentTarget); onPicked?.(pick); },
+  }, h('b', { text: lv.label }), h('span.small.muted', { text: lv.blurb }), h('span.level-r', { text: String(lv.rating) }))));
+  return { el: opts, value: () => pick };
+}
+
+async function saveLevel(app, level) {
+  const r = await api('api/me/level', { method: 'POST', body: { level } });
+  app.me = r.user;
+}
+
+function levelSection(app, rerender) {
+  if (!app.me?.canPickLevel || app.preview) return null;
+  const picker = levelPicker(app, async (level) => {
+    try { await saveLevel(app, level); toast('Starting rating set. Your first games will adjust it quickly.'); rerender(); } catch (e) { toast(e.message, { kind: 'error' }); }
+  });
+  return h('div.section', {},
+    h('h2.panel-title', { text: "What's your level?" }),
+    h('p.lede', { text: 'Sets your starting rating. Your first rated games move it a lot (often 100 to 200 points a game), so it finds your real level within a few games.' }),
+    picker.el);
 }
 
 function welcome(app) {
@@ -276,6 +306,7 @@ function welcome(app) {
       swatch(p.theme), h('span.preset-name', { text: p.name }));
   }));
   draw();
+  const level = levelPicker(app);
   modal({
     title: `Welcome to ${app.config.siteName}`,
     wide: true,
@@ -283,6 +314,7 @@ function welcome(app) {
     body: h('div.stack', {},
       h('p', { text: 'Pick your username and a board. You can change both, import your chess.com profile and fine-tune everything in Settings.' }),
       field('Username', name),
+      app.me.canPickLevel ? h('div.field', {}, h('span.field-label', { text: 'Your level (sets your starting rating)' }), level.el) : null,
       h('div.field', {}, h('span.field-label', { text: 'Board' }), grid),
     ),
     actions: [['Save and play', async () => {
@@ -291,6 +323,7 @@ function welcome(app) {
           const r = await api('api/me/profile', { method: 'POST', body: { username: name.value.trim() } });
           app.me = r.user;
         }
+        if (app.me.canPickLevel && level.value()) await saveLevel(app, level.value());
         const p = presetById(themeId);
         await app.saveSettings({ theme: p.theme, themeId, welcomed: true });
         app.renderTopbar();

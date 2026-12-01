@@ -27,20 +27,24 @@ export function homeView(app, params, query) {
       const heroEl = hero(app);
       app.stageUi.append(heroEl);
       app.stage.setWordmark(heroEl.querySelector('.home-wordmark'));
-      if (!app.me) {
-        mount(app.panel,
-          h('div.section', {},
-            h('h2.panel-title', { text: 'Practice, then play for real' }),
-            h('p.lede', { text: 'Outpost is a free 1v1 server next to the big sites, like a practice server in a game. No subscriptions, no ads, no engine reviews.' })),
-          ...signInSections(app, query));
-        return;
-      }
-      const me = app.me;
-      const staff = me.modLevel >= 1;
       const practice = (e) => {
         e.preventDefault();
         location.hash = `#/game/${app.local.create('10+0')}`;
       };
+      // Visitors, and anyone on the static preview (which has a stand-in "you" but no server).
+      if (!app.me || app.preview) {
+        mount(app.panel,
+          h('div.section', {},
+            h('h2.panel-title', { text: 'Practice, then play for real' }),
+            h('p.lede', { text: 'Outpost is a free 1v1 server next to the big sites, like a practice server in a game. No subscriptions, no ads, no engine reviews.' })),
+          ...signInSections(app, query),
+          app.preview ? h('div.section', {}, h('div.home-grid', {},
+            card('#/', 'board', 'Practice board', 'Play both sides, nothing at stake', { onClick: practice }),
+            card('#/settings/board', 'sliders', 'Board editor', 'Themes, materials and the 2D piece sets'))) : null);
+        return;
+      }
+      const me = app.me;
+      const staff = me.modLevel >= 1;
       mount(app.panel,
         h('div.section', {},
           h('h2.panel-title.home-hello', {}, 'Welcome back, ', nameTag(me, { link: false })),

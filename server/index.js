@@ -18,7 +18,10 @@ const PUBLIC = path.join(ROOT, 'public');
 const NODE_MODULES = path.join(ROOT, 'node_modules');
 
 // index.html carries an inline import map; allow exactly that script via its hash.
-const indexHtml = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8');
+// Link previews (Discord, iMessage, X…) need absolute addresses, so fill in this server's own.
+const indexHtml = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8')
+  .replace('<meta property="og:url" content="/">', `<meta property="og:url" content="${config.publicUrl}/">`)
+  .replace('<meta property="og:image" content="og.jpg">', `<meta property="og:image" content="${config.publicUrl}/og.jpg">`);
 const inlineHashes = [...indexHtml.matchAll(/<script type="importmap">([\s\S]*?)<\/script>/g)]
   .map((m) => `'sha256-${crypto.createHash('sha256').update(m[1]).digest('base64')}'`);
 
