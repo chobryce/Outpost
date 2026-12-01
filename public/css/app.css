@@ -234,7 +234,7 @@ body.route-login .brand, body.route-twofa .brand { display: none; }
 .plate {
   position: absolute; left: clamp(12px, 2vw, 24px); display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 10px;
   border-radius: 16px; background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2);
-  max-width: min(380px, calc(100% - 24px)); box-shadow: 0 18px 40px -24px rgba(0,0,0,.6); transition: box-shadow .2s, border-color .2s;
+  max-width: min(420px, calc(100% - 24px)); box-shadow: 0 18px 40px -24px rgba(0,0,0,.6); transition: box-shadow .2s, border-color .2s;
 }
 .plate.top { top: calc(var(--topbar) + 8px); }
 .plate.bottom { bottom: clamp(12px, 2vw, 24px); }
@@ -476,7 +476,12 @@ body.route-login .brand, body.route-twofa .brand { display: none; }
 .profile-name .name-tag { flex-wrap: wrap; row-gap: 6px; }
 .profile-name .rank, .profile-name .title-tag { font-size: 14px; }
 .profile-name .name-text { white-space: normal; overflow: visible; overflow-wrap: anywhere; flex-basis: auto; }
-.plate-name .name-tag .name-link { flex-shrink: 0; max-width: 11em; }
+/* Player cards: the flag and rating always show in full after the name; a long name shortens with an
+   ellipsis instead of running over them. Rank and title badges never shrink. */
+.plate-name .name-tag { flex: 0 1 auto; min-width: 0; max-width: none; overflow: hidden; padding-block: 2px; }
+.plate-name .name-tag > :not(.name-link):not(.name-text) { flex: none; }
+.plate-name .name-tag .name-link, .plate-name .name-tag .name-text { flex: 0 1 auto; min-width: 0; max-width: 11em; }
+.plate-name > :not(.name-tag) { flex: none; }
 .owner-shield { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: var(--r-tile); margin-top: 12px;
   background: linear-gradient(135deg, rgba(255, 75, 75, .14), rgba(179, 18, 26, .08)); border: 1px solid rgba(220, 40, 50, .35); }
 .owner-shield > svg { color: #d11f29; flex: none; margin-top: 2px; }

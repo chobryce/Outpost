@@ -488,7 +488,7 @@ export function gameView(app, params) {
           h('div.small.muted', { text: st.local ? 'Practice board, both sides' : `${st.rated ? 'Rated' : 'Casual'} ${speed.toLowerCase()}${you ? '' : ', spectating'}` })),
         h('div.row', { style: { gap: '6px' } },
           button('', () => { app.stage.setOrientation(other(app.stage.orientation)); }, { iconName: 'flip', title: 'Flip board (F)' }),
-          button('', () => { const m = app.stage.cameraMode === 'top' ? '3d' : 'top'; app.stage.setCameraMode(m); }, { iconName: 'cube', title: 'Switch 3D / top view (V)' }),
+          button('', () => { const m = app.stage.cameraMode === 'top' ? '3d' : 'top'; app.stage.setCameraMode(m); }, { iconName: 'cube', title: 'Switch between the 3D and 2D board (V)' }),
         )),
       !live() && st.text ? h('div.banner', { style: { margin: '12px 0 0' } }, h('strong.grow', { text: resultTitle() }), h('span.small', { text: st.text })) : null,
       els.disconnected = h('div.small.muted', { style: { display: 'none', marginTop: '8px' }, text: 'Connection lost. Reconnecting…' }),

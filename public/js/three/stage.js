@@ -6,6 +6,7 @@ import { Board3D, sqToXZ, xzToSq, TRAY_X, FILES } from './board.js';
 import { pieceGeometries } from './pieces.js';
 import { pieceMaterial, disposeMaterial, setMaxAnisotropy, canvasTexture } from './materials.js';
 import { radialCanvas } from './textures.js';
+import { flatPieceTexture, FLAT_SIZE } from './flat-pieces.js';
 
 const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const ease = {
@@ -15,7 +16,7 @@ const ease = {
 const ANIM_MS = { none: 0, fast: 130, normal: 230, slow: 380 };
 const VALUE = { q: 9, r: 5, b: 3, n: 3, p: 1, k: 0 };
 const START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1, k: 1 };
-const POLAR_3D = 0.74;
+const POLAR_3D = 0.68; // a little more from above than eye level: crowns, crosses and mitres stay visible over the pawns
 
 export class Stage {
   constructor(canvas, opts = {}) {
@@ -50,6 +51,9 @@ export class Stage {
     this.mats = { w: new THREE.MeshPhysicalMaterial({ color: '#eee' }), b: new THREE.MeshPhysicalMaterial({ color: '#222' }) };
     this.blobGeo = new THREE.PlaneGeometry(1, 1);
     this.blobMat = new THREE.MeshBasicMaterial({ map: canvasTexture(radialCanvas(128), { srgb: false }), transparent: true, depthWrite: false, opacity: 0.75, toneMapped: false });
+    // Top-down (2D) view: flat icons replace the 3D pieces, which all look like round tops from above.
+    this.flatGeo = new THREE.PlaneGeometry(FLAT_SIZE, FLAT_SIZE);
+    this.flatMats = new Map();
 
     this.pieces = new Map(); // square -> group
     this.trays = { w: [], b: [] }; // captured pieces shown beside the board, keyed by the capturing side
@@ -94,11 +98,11 @@ export class Stage {
       const old = this.mats[c];
       const m = pieceMaterial(c === 'w' ? theme.pieces.white : theme.pieces.black);
       this.mats[c] = m;
-      this.piecesGroup.traverse((o) => { if (o.isMesh && o.userData.color === c) o.material = m; });
-      for (const t of this.trays[c === 'w' ? 'b' : 'w']) t.traverse((o) => { if (o.isMesh && o.userData.color === c) o.material = m; });
+      this.piecesGroup.traverse((o) => { if (o.isMesh && o.userData.color === c && !o.userData.flat) o.material = m; });
       disposeMaterial(old);
     }
     this.theme = theme;
+    this.piecesGroup.traverse((o) => { if (o.userData.flat) o.material = this._flatMat(o.userData.type, o.userData.color); });
     this.opts.onThemeApplied?.(e);
   }
 
@@ -149,7 +153,7 @@ export class Stage {
     const cam = this.camera.clone();
     const pts = [];
     const halfX = this.portrait ? 4.9 : TRAY_X + 0.55;
-    for (const x of [-halfX, halfX]) for (const z of [-4.9, 4.9]) for (const y of [-0.4, 1.35]) pts.push(new THREE.Vector3(x, y, z));
+    for (const x of [-halfX, halfX]) for (const z of [-4.9, 4.9]) for (const y of [-0.4, 1.45]) pts.push(new THREE.Vector3(x, y, z));
     const v = new THREE.Vector3();
     const fits = (r) => {
       cam.position.setFromSpherical(new THREE.Spherical(r, Math.max(0.0001, polar), theta));
@@ -176,7 +180,41 @@ export class Stage {
 
   setCameraMode(mode, { animate = true } = {}) {
     this.cameraMode = mode;
+    // 2D is a fixed, flat board like the big sites': no tilting it by accident.
+    this.controls.enableRotate = mode !== 'top';
+    for (const g of this.piecesGroup.children) this._applyPieceMode(g);
+    this._dirty = true;
     this.setCamera({ animate });
+  }
+
+  get flatPieces() { return this.cameraMode === 'top'; }
+
+  _applyPieceMode(g) {
+    const flat = this.flatPieces;
+    if (g.userData.mesh) g.userData.mesh.visible = !flat;
+    if (g.userData.flat) g.userData.flat.visible = flat;
+    this.blobMat.visible = !flat;
+  }
+
+  _flatMat(type, color) {
+    const spec = color === 'w' ? this.theme?.pieces?.white : this.theme?.pieces?.black;
+    const fill = spec?.color || (color === 'w' ? '#f4f1ea' : '#2b2a2e');
+    const key = `${type}${color}${fill}`;
+    if (!this.flatMats.has(key)) {
+      this.flatMats.set(key, new THREE.MeshBasicMaterial({ map: flatPieceTexture(type, fill), transparent: true, depthWrite: false, toneMapped: false }));
+    }
+    return this.flatMats.get(key);
+  }
+
+  /** Keep every flat icon upright on screen, whichever way the piece group itself is turned. */
+  _uprightFlats() {
+    const c = this.camera.position;
+    const t = this.controls.target;
+    const theta = Math.atan2(c.x - t.x, c.z - t.z);
+    for (const g of this.piecesGroup.children) {
+      const f = g.userData.flat;
+      if (f) f.rotation.y = theta - g.rotation.y;
+    }
   }
 
   resetView() { this.setCamera({ animate: true }); }
@@ -250,7 +288,15 @@ export class Stage {
     blob.position.y = 0.004;
     blob.renderOrder = 1;
     g.add(blob);
-    g.userData = { type, color, mesh, blob };
+    const flat = new THREE.Mesh(this.flatGeo, this._flatMat(type, color));
+    flat.rotation.order = 'YXZ'; // world = turn to face the viewer, then lie flat
+    flat.rotation.x = -Math.PI / 2;
+    flat.position.y = 0.03;
+    flat.renderOrder = 3;
+    flat.userData = { color, type, flat: true };
+    g.add(flat);
+    g.userData = { type, color, mesh, blob, flat };
+    this._applyPieceMode(g);
     return g;
   }
 
@@ -393,6 +439,8 @@ export class Stage {
     mesh.geometry = this.geos[type];
     g.userData.type = type;
     mesh.userData.type = type;
+    g.userData.flat.userData.type = type;
+    g.userData.flat.material = this._flatMat(type, g.userData.color);
     this._tween(260, ease.out, (k) => g.scale.setScalar(0.7 + 0.3 * k));
   }
 
@@ -497,11 +545,12 @@ export class Stage {
     const r = this.canvas.getBoundingClientRect();
     this.pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     this.raycaster.setFromCamera(this.pointer, this.camera);
+    const part = this.flatPieces ? 'flat' : 'mesh';
     const meshes = [];
-    for (const g of this.pieces.values()) meshes.push(g.userData.mesh);
+    for (const g of this.pieces.values()) meshes.push(g.userData[part]);
     const hit = this.raycaster.intersectObjects(meshes, false)[0];
     let pieceSq = null;
-    if (hit) for (const [sq, g] of this.pieces) if (g.userData.mesh === hit.object) pieceSq = sq;
+    if (hit) for (const [sq, g] of this.pieces) if (g.userData[part] === hit.object) pieceSq = sq;
     return { pieceSq, boardSq: this._squareAt(0) };
   }
 
@@ -702,6 +751,7 @@ export class Stage {
     this._lastRender = now;
     this.env.update(el);
     this.board.pulse(el);
+    if (this.flatPieces) this._uprightFlats();
     this.renderer.render(this.scene, this.camera);
     if (busy) this._adapt(now); else this._last = null;
   }

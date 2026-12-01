@@ -43,7 +43,7 @@ export function pieceMaterial(spec) {
       break;
     case 'pearl':
       m.color.set(spec.color); m.roughness = 0.32 - g * 0.16; m.iridescence = 1; m.iridescenceIOR = 1.35;
-      m.iridescenceThicknessMinimum = 180; m.iridescenceThicknessMaximum = 520; m.sheen = 0.7; m.sheenColor.set(spec.color2); m.sheenRoughness = 0.4;
+      m.iridescenceThicknessMinimum = 180; m.iridescenceThicknessMaximum = 520; m.sheen = 0.3; m.sheenColor.set(spec.color2); m.sheenRoughness = 0.4; // more sheen washes the shading out on light squares
       m.clearcoat = 0.5 + g * 0.5; m.clearcoatRoughness = 0.08;
       break;
     case 'clouds':

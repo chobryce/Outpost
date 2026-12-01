@@ -261,7 +261,7 @@ export function settingsView(app, params, query) {
         toggle(g.coords, (v) => set('coords', v), 'Coordinates on the frame'),
         toggle(g.confirmResign, (v) => set('confirmResign', v), 'Confirm before resigning'),
         field('Piece animation', segmented([['none', 'Off'], ['fast', 'Fast'], ['normal', 'Normal'], ['slow', 'Slow']], g.animation, (v) => set('animation', v), { name: 'anim' })),
-        field('Default view in games', segmented([['3d', '3D', 'cube'], ['top', 'Top-down', 'top']], g.camera, (v) => set('camera', v), { name: 'cam' })),
+        field('Default view in games', segmented([['3d', '3D', 'cube'], ['top', '2D', 'top']], g.camera, (v) => set('camera', v), { name: 'cam' })),
       ),
       h('div.section', {}, h('h3.section-title', { text: 'Sound & chat' }),
         toggle(g.sound, (v) => { set('sound', v); if (v) setTimeout(() => sound.play('move'), 50); }, 'Board sounds'),
