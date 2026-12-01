@@ -512,3 +512,4 @@ a.player-row + a.player-row { border-top: 1px solid var(--line); }
   .nav a span { display: none; }
   .nav a { padding: 7px 10px; }
 }
+.mod-record { grid-template-columns: repeat(3, minmax(0, 1fr)); }

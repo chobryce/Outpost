@@ -36,6 +36,8 @@ export class Stage {
     this.controls = new OrbitControls(this.camera, canvas);
     Object.assign(this.controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minPolarAngle: 0, maxPolarAngle: 1.22, rotateSpeed: 0.6, zoomSpeed: 0.7 });
     this.controls.target.set(0, 0, 0);
+    // The right button belongs to annotations: never let it (or Shift/Ctrl + right-drag) move the camera.
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: null };
     this.controls.addEventListener('change', () => { this._dirty = true; });
 
     this.env = new Environment(this.renderer, this.scene);
@@ -62,6 +64,9 @@ export class Stage {
     this.premove = null;
     this.lastMove = null;
     this.idle = false;
+    // Right-click annotations (chess.com style): marked squares and arrows, local to this screen.
+    this.annot = { squares: new Map(), arrows: new Map() };
+    this.rpress = null;
     this.timer = new THREE.Timer();
     this.raycaster = new THREE.Raycaster();
     this.pointer = new THREE.Vector2();
@@ -222,6 +227,7 @@ export class Stage {
   /** Lobby/login mode: slow orbit and a demo game. */
   setIdle(on) {
     this.idle = on;
+    if (on) this.clearMarks();
     this.controls.autoRotate = on && !reduceMotion();
     this.controls.autoRotateSpeed = 0.35;
     this.controls.enableZoom = !on;
@@ -266,6 +272,8 @@ export class Stage {
   /** Instantly show a position. board = chess.js board() (rank 8 first). */
   setPosition(board, { turn = 'w', check = null, lastMove = null } = {}) {
     this._dirty = true;
+    const key = board.map((row) => row.map((p) => (p ? p.color + p.type : '-')).join('')).join('/');
+    if (key !== this._posKey) { this._posKey = key; this.clearMarks(); }
     const want = new Map();
     board.forEach((row, ri) => row.forEach((p, fi) => { if (p) want.set(FILES[fi] + (8 - ri), p); }));
     for (const [sq, g] of [...this.pieces]) {
@@ -336,6 +344,7 @@ export class Stage {
    * opts.instant: piece was dragged there already.
    */
   playMove(m, { instant = false, after = null } = {}) {
+    this.clearMarks();
     const dur = instant ? 0 : this._animMs();
     const g = this.pieces.get(m.from);
     if (!g) { if (after) this.setPosition(after.board, after); return Promise.resolve(); }
@@ -521,8 +530,69 @@ export class Stage {
     });
   }
 
+  // ---- annotations -----------------------------------------------------------------------------
+
+  /** chess.com colours: plain = red square / orange arrow; Shift green, Ctrl or Cmd blue, Alt yellow. */
+  _markColor(e, kind) {
+    if (e.shiftKey) return '#8fc93a';
+    if (e.ctrlKey || e.metaKey) return '#3fa0e0';
+    if (e.altKey) return '#f2c230';
+    return kind === 'sq' ? '#e8553f' : '#ffa500';
+  }
+
+  _drawMarks() {
+    const squares = [...this.annot.squares].map(([sq, color]) => ({ sq, color }));
+    const arrows = [...this.annot.arrows.values()];
+    const p = this.rpress;
+    if (p?.to && p.to !== p.from) arrows.push({ from: p.from, to: p.to, color: p.arrowColor });
+    this.board.setMarks(squares, arrows);
+    this._dirty = true;
+  }
+
+  clearMarks() {
+    if (!this.annot.squares.size && !this.annot.arrows.size && !this.rpress) return;
+    this.annot.squares.clear();
+    this.annot.arrows.clear();
+    if (this.rpress) this.controls.enabled = true;
+    this.rpress = null;
+    this._drawMarks();
+  }
+
+  _rightDown(e) {
+    if (this.idle) return;
+    this._pick(e);
+    const sq = this._squareAt(0)?.sq;
+    if (!sq) return;
+    this.rpress = { from: sq, to: sq, pointerId: e.pointerId, sqColor: this._markColor(e, 'sq'), arrowColor: this._markColor(e, 'arrow') };
+    this.controls.enabled = false;
+  }
+
+  _rightMove(e) {
+    this._pick(e);
+    const sq = this._squareAt(0)?.sq || null;
+    if (sq !== this.rpress.to) { this.rpress.to = sq; this._drawMarks(); }
+  }
+
+  _rightUp() {
+    const p = this.rpress;
+    this.rpress = null;
+    this.controls.enabled = true;
+    if (!p.to || p.to === p.from) {
+      // Same colour again removes the mark; another colour replaces it.
+      if (this.annot.squares.get(p.from) === p.sqColor) this.annot.squares.delete(p.from);
+      else this.annot.squares.set(p.from, p.sqColor);
+    } else {
+      const key = `${p.from}${p.to}`;
+      if (this.annot.arrows.get(key)?.color === p.arrowColor) this.annot.arrows.delete(key);
+      else this.annot.arrows.set(key, { from: p.from, to: p.to, color: p.arrowColor });
+    }
+    this._drawMarks();
+  }
+
   _down(e) {
     if (e.target !== this.canvas) return;
+    if (e.button === 2) { this._rightDown(e); return; }
+    if (e.button === 0) this.clearMarks(); // a left click wipes the drawing, as on chess.com
     if (e.button !== 0 || !this.interaction.enabled) return;
     const { pieceSq, boardSq } = this._pick(e);
     const target = pieceSq || boardSq?.sq;
@@ -545,6 +615,7 @@ export class Stage {
   }
 
   _move(e) {
+    if (this.rpress && e.pointerId === this.rpress.pointerId) { this._rightMove(e); return; }
     if (this.press) this._dirty = true;
     if (!this.press) {
       if (e.target === this.canvas && this.interaction.enabled && e.pointerType === 'mouse') {
@@ -571,6 +642,7 @@ export class Stage {
   }
 
   _up(e) {
+    if (this.rpress && e.pointerId === this.rpress.pointerId) { this._rightUp(); return; }
     const press = this.press;
     this.press = null;
     this.controls.enabled = true;

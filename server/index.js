@@ -69,7 +69,9 @@ app.use('/uploads', express.static(UPLOAD_DIR, {
   immutable: true,
   setHeaders: (res) => res.setHeader('Content-Security-Policy', "default-src 'none'; img-src 'self'; sandbox"),
 }));
-app.use(express.static(PUBLIC, staticOpts));
+// The site's own files: browsers re-check them on every visit (a quick 304 when unchanged), so an
+// update shows up on a normal refresh instead of up to an hour later.
+app.use(express.static(PUBLIC, { ...staticOpts, maxAge: 0 }));
 
 app.get(['/', '/index.html'], (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');

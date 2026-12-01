@@ -320,3 +320,12 @@ test('the owner can set games played, which clears the provisional mark', async 
   assert.equal((await mod('boss', 'users/carl/edit', { games: { bullet: -1 } })).status, 400);
   assert.equal((await mod('dave', 'users/carl/edit', { games: { bullet: 50 } })).status, 403); // admins can't
 });
+
+test('the owner can set the overall won / lost / drawn record', async () => {
+  const r = await mod('boss', 'users/boss/edit', { stats: { w: 900, l: 300, d: 121 } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.deepEqual(r.data.user.stats, { w: 900, l: 300, d: 121 });
+  assert.deepEqual((await http('GET', '/api/users/boss')).data.user.stats, { w: 900, l: 300, d: 121 });
+  assert.equal((await mod('boss', 'users/boss/edit', { stats: { w: 1.5 } })).status, 400);
+  assert.equal((await mod('dave', 'users/carl/edit', { stats: { w: 5 } })).status, 403);
+});

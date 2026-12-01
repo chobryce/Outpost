@@ -337,8 +337,98 @@ export class Board3D {
     }
   }
 
+  // ---- annotations: right-click squares and arrows (local only, like chess.com) ------------------
+
+  /** squares: [{ sq, color }]; arrows: [{ from, to, color }] (preview included). */
+  setMarks(squares = [], arrows = []) {
+    if (!this.marks) {
+      this.marks = new THREE.Group();
+      this.group.add(this.marks);
+      this.markPlane = new THREE.PlaneGeometry(1, 1);
+      this.markMats = new Map();
+    }
+    for (const m of [...this.marks.children]) {
+      if (m.geometry !== this.markPlane) m.geometry.dispose();
+      this.marks.remove(m);
+    }
+    const mat = (kind, color) => {
+      const key = `${kind}:${color}`;
+      if (!this.markMats.has(key)) {
+        this.markMats.set(key, new THREE.MeshBasicMaterial({
+          color, transparent: true, toneMapped: false, depthWrite: false,
+          opacity: kind === 'sq' ? 0.78 : 0.82,
+          // Arrows sit on top of everything (pieces included) so they're always readable; square marks stay under the pieces.
+          depthTest: kind === 'sq',
+        }));
+      }
+      return this.markMats.get(key);
+    };
+    for (const { sq, color } of squares) {
+      const m = new THREE.Mesh(this.markPlane, mat('sq', color));
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 2;
+      this.place(m, sq, 0.0075);
+      this.marks.add(m);
+    }
+    for (const { from, to, color } of arrows) {
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(arrowShape(arrowPath(from, to))), mat('arrow', color));
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.02;
+      m.renderOrder = 20;
+      this.marks.add(m);
+    }
+  }
+
   pulse(t) {
     const c = this.hl.check;
     if (c.visible) c.material.opacity = 0.65 + 0.3 * Math.sin(t * 5);
   }
+}
+
+/** Square centres an arrow passes through: straight, or an L for a knight's move (long leg first). */
+function arrowPath(from, to) {
+  const a = sqToXZ(from);
+  const b = sqToXZ(to);
+  const dx = Math.abs(b[0] - a[0]);
+  const dz = Math.abs(b[1] - a[1]);
+  if ((dx === 1 && dz === 2) || (dx === 2 && dz === 1)) {
+    return [a, dx === 2 ? [b[0], a[1]] : [a[0], b[1]], b];
+  }
+  return [a, b];
+}
+
+/**
+ * One flat arrow outline (no overlapping parts, so the colour stays even), in board units:
+ * a shaft along the path with mitred corners and a triangular head ending at the last point.
+ */
+function arrowShape(path, { w = 0.22, headW = 0.6, headL = 0.44, start = 0.12 } = {}) {
+  // Shape space: (x, -z), because the mesh is laid flat with rotation.x = -PI/2.
+  const P = path.map(([x, z]) => new THREE.Vector2(x, -z));
+  const perp = (d) => new THREE.Vector2(-d.y, d.x);
+  const n = P.length;
+  const dirEnd = P[n - 1].clone().sub(P[n - 2]).normalize();
+  const dirStart = P[1].clone().sub(P[0]).normalize();
+  const body = [P[0].clone().add(dirStart.clone().multiplyScalar(start)), ...P.slice(1, n - 1), P[n - 1].clone().sub(dirEnd.clone().multiplyScalar(headL))];
+  const left = [];
+  const right = [];
+  for (let i = 0; i < body.length; i++) {
+    const dIn = i > 0 ? body[i].clone().sub(body[i - 1]).normalize() : null;
+    const dOut = i < body.length - 1 ? body[i + 1].clone().sub(body[i]).normalize() : null;
+    let nrm = perp(dIn || dOut);
+    let k = 1;
+    if (dIn && dOut) {
+      nrm = perp(dIn).add(perp(dOut)).normalize();
+      k = 1 / Math.max(0.35, nrm.dot(perp(dOut))); // mitre
+    }
+    left.push(body[i].clone().add(nrm.clone().multiplyScalar((w / 2) * k)));
+    right.push(body[i].clone().sub(nrm.clone().multiplyScalar((w / 2) * k)));
+  }
+  const base = body[body.length - 1];
+  const hn = perp(dirEnd).multiplyScalar(headW / 2);
+  const outline = [...left, base.clone().add(hn), P[n - 1], base.clone().sub(hn), ...right.reverse()];
+  const shape = new THREE.Shape();
+  shape.moveTo(outline[0].x, outline[0].y);
+  for (const p of outline.slice(1)) shape.lineTo(p.x, p.y);
+  shape.closePath();
+  return shape;
 }

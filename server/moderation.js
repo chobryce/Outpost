@@ -98,7 +98,7 @@ export function modStatus(actor, target) {
     return names.get(id);
   };
   return {
-    user: { ...userCard(target), role: target.role || '', owner: isOwner(target), createdAt: target.created_at, perms: target.perms },
+    user: { ...userCard(target), role: target.role || '', owner: isOwner(target), createdAt: target.created_at, perms: target.perms, stats: target.stats },
     pendingRequest: openRequestFor(target.id) ? true : false,
     banned: isBanned(target) ? { until: target.banned_until, reason: target.ban_reason, category: target.ban_category, permanent: target.banned_until >= PERMANENT } : null,
     muted: isMuted(target) ? { until: target.muted_until, reason: target.mute_reason, permanent: target.muted_until >= PERMANENT } : null,
@@ -150,6 +150,20 @@ export function editUser(actor, target, input, hub) {
     }
     if (touched) { sets.push('ratings = ?'); vals.push(JSON.stringify(next)); }
     ratingsAfter = next;
+  }
+
+  // The overall record on the profile ("N games · W won, L lost, D drawn").
+  if (input.stats && typeof input.stats === 'object') {
+    const next = { ...target.stats };
+    let touched = false;
+    for (const k of ['w', 'l', 'd']) {
+      const v = input.stats[k];
+      if (v === undefined || v === '') continue;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0 || n > GAMES_MAX) throw new HttpError(400, `Wins, losses and draws are whole numbers from 0 to ${GAMES_MAX.toLocaleString('en-US')}.`);
+      if (n !== next[k]) { next[k] = n; changes[{ w: 'won', l: 'lost', d: 'drawn' }[k]] = n; touched = true; }
+    }
+    if (touched) { sets.push('stats = ?'); vals.push(JSON.stringify(next)); }
   }
 
   if (input.title !== undefined) {

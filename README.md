@@ -23,7 +23,7 @@ Requires **Node 22.13+**, because the database is the built-in `node:sqlite`. Th
 `npm run dev` turns on a developer sign-in, which lets you sign in with any name. To play yourself, open a second browser profile or a private window. **Lichess sign-in also works on localhost straight away**: Lichess needs no app registration.
 
 ```bash
-npm test           # 22 end-to-end and unit tests (boots the real server, plays games over WebSockets)
+npm test           # end-to-end and unit tests (boots the real server, plays games over WebSockets)
 npm start          # production mode
 ```
 
@@ -48,6 +48,10 @@ Asking for another site's password is the shape of a phishing page. It would als
 | chess.com public API | Profile picture, username, country, name, location. Ratings seed your starting rating, but only after a verified Chess.com sign-in. | Board theme and premove setting. Chess.com doesn't expose private settings, so players pick a matching preset (*Classic Green* and *Classic Brown* match the usual boards). The public API also caches data for up to 12 hours. |
 | Lichess OAuth (`preference:read`) | Premove, auto-queen, coordinates, animation speed, confirm-resign, legal-move dots, last-move highlight, 2D or 3D board theme and 3D piece set (mapped to the closest preset), username, flag and ratings | Lichess has no profile pictures |
 
+## Drawing on the board
+
+Like chess.com: **right-click** a square to highlight it, or **right-drag** from one square to another to draw an arrow (knight moves get an L-shaped arrow). Plain marks are red squares and orange arrows; hold **Shift** for green, **Ctrl** or **Cmd** for blue, **Alt** for yellow. Drawing the same mark again removes it. A left-click on the board, or any move, clears everything. Marks are only on your screen; your opponent doesn't see them.
+
 ## Player search
 
 **Players** in the top bar searches every account by any part of the name, ignoring capitals: "bryce" lists BryceCho, bryceho_fan and xXbryceXx. Close spellings count too, so a missing, extra or wrong letter still finds the player. Exact names come first, then names that start with the search, then the rest.
@@ -60,7 +64,7 @@ Set `OWNER_EMAILS=you@gmail.com` in `.env` and restart. Whoever signs in with th
 
 - **Ranks** show as badges left of a name, everywhere names appear: Owner (from `.env` only), Admin, Helper, Media and Cool. The owner hands them out from a player's profile (Moderate) or their own (Edit rank, title and rating). The Owner badge always shows first.
 - **Titles:** GM, IM, FM and CM need a best rating of 2500, 2400, 2300 and 2200 when awarded, and are kept after that. Anything else of up to six letters or digits (GOAT…) is a custom title. GM is shining gold, IM silver, FM bronze, CM steel.
-- **The owner can also** set any player's ratings, games played (under 10 games a rating shows "?") and join date, including their own.
+- **The owner can also** set any player's ratings, games played (under 10 games a rating shows "?"), overall won / lost / drawn record and join date, including their own.
 - **Moderation powers:** helpers can warn and mute for up to a day; admins can also ban and unban; the owner can do everything. Nobody can act on someone of equal or higher rank, or on themselves. Every action is logged on the player's record.
 - **Unbans and unmutes** happen straight from the player's profile, with a preset reason (appeal accepted, issued by mistake, not enough evidence, enough time served, second chance, other) and a note. The player gets an automated message in their **Inbox** with both. Helpers can't unban on their own: they send a request that an admin or the owner approves, unless an admin or the owner has ticked "Unban players without asking" for them.
 - **Reports:** anyone can report anyone, from a profile or during a game (the game and its chat are attached). A report goes to staff who outrank the reported player, so reports about helpers go to admins, and reports about admins or the owner go only to the owner. Staff close it with an outcome and the reporter hears back in their Inbox. Staff see reports, appeals and unban requests on the **Staff** page, with live counts in the top bar.

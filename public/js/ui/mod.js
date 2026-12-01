@@ -155,7 +155,18 @@ export async function modDialog(app, username, { onChange } = {}) {
     const rank = select([['', 'No rank'], ...st.can.assignableRanks.map((r) => [r, RANKS[r].label])], u.role || '', () => {});
     const title = h('input', { type: 'text', value: u.title || '', maxlength: '6', placeholder: 'GM, IM, GOAT…', spellcheck: 'false', autocomplete: 'off', style: { textTransform: 'uppercase' } });
     const ratings = Object.fromEntries(SPEEDS.map((s) => [s, h('input', { type: 'number', min: String(RATING_MIN), max: String(RATING_MAX), step: '1', value: String(u.ratings?.[s]?.r ?? 1500), 'aria-label': `${SPEED_LABEL[s]} rating` })]));
+    const st0 = u.stats || { w: 0, l: 0, d: 0 };
+    const record = Object.fromEntries([['w', 'Won'], ['l', 'Lost'], ['d', 'Drawn']].map(([k, l]) => [k, h('input', { type: 'number', min: '0', max: '100000', step: '1', value: String(st0[k] ?? 0), 'aria-label': `Games ${l.toLowerCase()}` })]));
+    const recordTotal = h('span', {});
+    const speedTotal = () => SPEEDS.reduce((t, s) => t + (Number(games[s].value) || 0), 0);
+    const showTotal = () => {
+      const t = ['w', 'l', 'd'].reduce((n, k) => n + (Number(record[k].value) || 0), 0);
+      recordTotal.textContent = `${t.toLocaleString()} games in total. Your speeds add up to ${speedTotal().toLocaleString()}.`;
+    };
+    for (const k of ['w', 'l', 'd']) record[k].addEventListener('input', showTotal);
     const games = Object.fromEntries(SPEEDS.map((s) => [s, h('input', { type: 'number', min: '0', max: '100000', step: '1', value: String(u.ratings?.[s]?.n ?? 0), 'aria-label': `${SPEED_LABEL[s]} games played` })]));
+    for (const s of SPEEDS) games[s].addEventListener('input', showTotal);
+    showTotal();
     const joined = h('input', { type: 'date', value: dateInput(u.createdAt), min: '1970-01-01', max: dateInput(Date.now()) });
     const titleHelp = Object.entries(TITLES).map(([t, x]) => `${t} ${x.min}+`).join(' · ');
     return h('section.mod-card', {},
@@ -168,6 +179,9 @@ export async function modDialog(app, username, { onChange } = {}) {
       h('div.small', { style: { fontWeight: 640, marginTop: '10px' }, text: 'Games played' }),
       h('div.mod-ratings', { style: { marginTop: '4px' } }, SPEEDS.map((s) => field(SPEED_LABEL[s], games[s]))),
       h('p.small.muted', { style: { margin: '4px 0 0' }, text: 'Under 10 games, a rating shows a ? (provisional).' }),
+      h('div.small', { style: { fontWeight: 640, marginTop: '10px' }, text: 'Overall record' }),
+      h('div.mod-ratings.mod-record', { style: { marginTop: '4px' } }, field('Won', record.w), field('Lost', record.l), field('Drawn', record.d)),
+      h('p.small.muted', { style: { margin: '4px 0 0' } }, recordTotal),
       h('div.row.wrap', { style: { marginTop: '10px', alignItems: 'flex-end' } },
         field('Joined', joined),
         h('div', { style: { flex: 1 } }),
@@ -176,6 +190,7 @@ export async function modDialog(app, username, { onChange } = {}) {
           title: title.value.trim(),
           ratings: Object.fromEntries(SPEEDS.map((s) => [s, Number(ratings[s].value)])),
           games: Object.fromEntries(SPEEDS.map((s) => [s, Number(games[s].value)])),
+          stats: { w: Number(record.w.value), l: Number(record.l.value), d: Number(record.d.value) },
           ...(joined.value !== dateInput(u.createdAt) ? { joined: joined.value } : {}),
           ...(title.value.trim().toUpperCase() === (u.title || '') ? { title: undefined } : {}),
         }, 'Saved.'), { kind: 'primary', iconName: 'check' })),
