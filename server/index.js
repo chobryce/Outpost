@@ -9,6 +9,7 @@ import { safeJson } from './util.js';
 import { authRouter } from './auth/index.js';
 import { apiRouter } from './api.js';
 import { Hub } from './games.js';
+import { syncOwners, getUserById } from './users.js';
 import { attachWebSocket } from './ws.js';
 import { UPLOAD_DIR } from './uploads.js';
 import { themeImages } from '../public/js/shared/themes.js';
@@ -51,6 +52,7 @@ app.use((req, res, next) => {
 });
 
 const hub = new Hub();
+const owners = syncOwners();
 
 app.get('/healthz', (req, res) => res.json({ ok: true, ...hub.stats() }));
 app.use('/auth', authRouter());
@@ -98,6 +100,9 @@ setInterval(gcUploads, 6 * 3600_000).unref();
 server.listen(config.port, config.host, () => {
   const p = config.providers;
   console.log(`${config.siteName} listening on ${config.publicUrl}`);
+  const ownerNames = owners.map((id) => getUserById(id)?.username).filter(Boolean);
+  const ownerConfigured = config.ownerEmails.length || config.ownerDevNames.length || config.ownerUserIds.length;
+  console.log(`  owner: ${ownerNames.length ? ownerNames.join(', ') : ownerConfigured ? 'nobody yet (sign in with the Google account in OWNER_EMAILS)' : 'not set (add OWNER_EMAILS to .env)'}`);
   console.log(`  sign-in: Google ${p.google ? 'on' : 'off'} · Lichess ${p.lichess ? 'on' : 'off'} · Chess.com ${p.chesscom ? 'on' : 'off (needs CHESSCOM_CLIENT_ID)'}${p.dev ? ' · DEV LOGIN ON' : ''}`);
 });
 

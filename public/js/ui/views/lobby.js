@@ -1,4 +1,4 @@
-import { h, mount, button, toggle, segmented, toast, modal, avatar, flag, icon, copyText, timeAgo, field, select } from '../dom.js';
+import { h, mount, button, toggle, segmented, toast, modal, avatar, flag, icon, copyText, timeAgo, field, select, nameTag } from '../dom.js';
 import { api } from '../../net.js';
 import { QUICK_PAIRS, parseTc, tcLabel, speedOf, SPEED_LABEL } from '../../shared/constants.js';
 import { PRESETS, presetById } from '../../shared/themes.js';
@@ -167,7 +167,7 @@ export function lobbyView(app, params) {
           h('div.row', {}, avatar(c.to, 28), h('span', { style: { flex: 1 } }, `Waiting for ${c.to.username} to accept (${tc})`), button('Cancel', () => app.socket.send({ t: 'cancelChallenge', id: c.id }), { kind: 'ghost' })));
       }
       return h('div.challenge-card', {},
-        h('div.row', {}, avatar(c.from, 28), h('span', { style: { flex: 1 } }, `${c.from.username} challenges you, ${tc}`)),
+        h('div.row', {}, avatar(c.from, 28), h('span', { style: { flex: 1 } }, nameTag(c.from), ` challenges you, ${tc}`)),
         h('div.row', {}, button('Decline', () => app.socket.send({ t: 'declineChallenge', id: c.id })), button('Accept', () => app.socket.send({ t: 'acceptChallenge', id: c.id }), { kind: 'primary' })));
     });
     mount(els.challenges, cards.length ? h('div', { style: { marginTop: '14px' } }, cards) : null);
@@ -191,7 +191,7 @@ export function lobbyView(app, params) {
     if (!friends.length) { mount(els.friends, h('p.empty', { text: 'No friends yet. Add people from their profile or the Friends page.' })); return; }
     mount(els.friends, friends.slice(0, 8).map((f) => h('div.list-row', {},
       avatar(f, 34),
-      h('div.grow', {}, h('div.name', {}, f.online ? h('i.dot-online', { title: 'Online' }) : null, h('a', { href: `#/@/${encodeURIComponent(f.username)}`, text: f.username }), f.country ? h('span', { text: flag(f.country) }) : null),
+      h('div.grow', {}, h('div.name', {}, f.online ? h('i.dot-online', { title: 'Online' }) : null, nameTag(f), f.country ? h('span', { text: flag(f.country) }) : null),
         h('div.meta', { text: f.playing ? 'Playing now' : f.online ? 'Online' : `Last seen ${timeAgo(f.lastSeen)}` })),
       f.playing ? button('Watch', () => { location.hash = `#/game/${f.playing}`; }, { kind: 'ghost', iconName: 'eye' })
         : f.online ? button('Challenge', () => challengeDialog(app, f.username)) : null,
@@ -256,7 +256,7 @@ export function joinView(app, params) {
       const youPlay = c.color === 'random' ? 'a random colour' : c.color === 'white' ? 'Black' : 'White';
       mount(app.panel, h('div.section', {},
         h('h2.panel-title', { text: mine ? 'Your invite link' : `${c.from.username} invites you to play` }),
-        h('div.preview-card', { style: { margin: '12px 0' } }, avatar(c.from, 44), h('div', {}, h('div', { style: { fontWeight: 680 }, text: c.from.username }), h('div.small.muted', { text: `${tcLabel(parseTc(c.tc))} ${c.rated ? 'rated' : 'casual'}, you play ${youPlay}` }))),
+        h('div.preview-card', { style: { margin: '12px 0' } }, avatar(c.from, 44), h('div', {}, h('div', { style: { fontWeight: 680 } }, nameTag(c.from, { link: false })), h('div.small.muted', { text: `${tcLabel(parseTc(c.tc))} ${c.rated ? 'rated' : 'casual'}, you play ${youPlay}` }))),
         mine ? h('p.lede', { text: 'Send this page’s address to a friend. The game starts when they accept.' })
           : h('div.row', {}, button('Not now', () => { location.hash = '#/'; }), button('Accept and play', () => app.socket.send({ t: 'acceptChallenge', id: c.id }), { kind: 'primary' })),
       ));

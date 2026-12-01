@@ -1,10 +1,45 @@
 import { get, all, run, tx } from './db.js';
-import { randomId, safeJson, HttpError, cleanText } from './util.js';
-import { USERNAME_RE, RESERVED_USERNAMES, LIMITS, SPEEDS, sanitizeGameplay, DEFAULT_GAMEPLAY } from '../public/js/shared/constants.js';
+import { config } from './config.js';
+import { randomId, safeJson, HttpError, cleanText, sha256 } from './util.js';
+import { unreadNotices } from './notices.js';
+import { USERNAME_RE, RESERVED_USERNAMES, LIMITS, SPEEDS, RANKS, BAN_CATEGORIES, sanitizeGameplay, DEFAULT_GAMEPLAY } from '../public/js/shared/constants.js';
 import { defaultTheme, sanitizeTheme, DEFAULT_THEME_ID, presetById, themeImages } from '../public/js/shared/themes.js';
 
 export const START_RATING = 1500;
 
+/** "Forever" for bans and mutes: 31 Dec 9999. */
+export const PERMANENT = 253402300799000;
+export const isBanned = (u, now = Date.now()) => Boolean(u && u.banned_until > now);
+export const isMuted = (u, now = Date.now()) => Boolean(u && u.muted_until > now);
+/** Shown to a banned player. */
+export function banMessage(u) {
+  const when = u.banned_until >= PERMANENT ? 'permanently' : `until ${new Date(u.banned_until).toUTCString().replace(/:\d\d GMT$/, ' UTC')}`;
+  const cat = BAN_CATEGORIES[u.ban_category];
+  return `This account is banned ${when}${cat ? ` for ${cat.label.toLowerCase()}` : ''}.${u.ban_reason ? ` Note from staff: ${u.ban_reason}` : ''}`;
+}
+
+export const isOwner = (u) => Boolean(u?.owner);
+export const hasPerm = (u, p) => Array.isArray(u?.perms) && u.perms.includes(p);
+/** Moderation level: 3 owner, 2 admin, 1 helper, 0 everyone else. */
+export const modLevel = (u) => (isOwner(u) ? 3 : RANKS[u?.role]?.mod || 0);
+
+/**
+ * The Owner rank follows the Google accounts listed in OWNER_EMAILS. We only store a Google
+ * handle when Google says the email is verified, so nobody can claim the rank with an
+ * unverified address. Runs at boot and whenever sign-in links change.
+ */
+export function syncOwners() {
+  const pick = (provider, col, list) => (list.length
+    ? all(`SELECT DISTINCT user_id FROM identities WHERE provider = ? AND lower(${col}) IN (${list.map(() => '?').join(', ')})`, provider, ...list).map((r) => r.user_id)
+    : []);
+  const byId = config.ownerUserIds.filter((id) => get('SELECT 1 FROM users WHERE id = ?', id));
+  const owners = [...new Set([...pick('google', 'handle', config.ownerEmails), ...pick('dev', 'subject', config.ownerDevNames), ...byId])];
+  tx(() => {
+    run('UPDATE users SET owner = 0 WHERE owner = 1');
+    for (const id of owners) run('UPDATE users SET owner = 1, banned_until = 0, muted_until = 0 WHERE id = ?', id);
+  });
+  return owners;
+}
 export function defaultRatings() {
   return Object.fromEntries(SPEEDS.map((s) => [s, { r: START_RATING, n: 0 }]));
 }
@@ -23,6 +58,7 @@ export function rowToUser(row) {
     ratings: { ...defaultRatings(), ...safeJson(row.ratings, {}) },
     stats: { w: 0, l: 0, d: 0, ...safeJson(row.stats, {}) },
     backup_codes: safeJson(row.backup_codes, []),
+    perms: safeJson(row.perms, []),
   };
 }
 
@@ -41,6 +77,7 @@ export function linkIdentity(userId, provider, subject, handle) {
     'INSERT INTO identities (provider, subject, user_id, handle, created_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(provider, subject) DO UPDATE SET handle = excluded.handle',
     provider, String(subject), userId, handle || '', Date.now(),
   );
+  if (provider === 'google' || provider === 'dev') syncOwners();
 }
 
 export function unlinkIdentity(userId, provider) {
@@ -50,6 +87,7 @@ export function unlinkIdentity(userId, provider) {
     throw new HttpError(400, 'This is your only way to sign in. Link another account first.');
   }
   run('DELETE FROM identities WHERE user_id = ? AND provider = ?', userId, provider);
+  if (provider === 'google') syncOwners();
 }
 
 export function validateUsername(name) {
@@ -170,9 +208,15 @@ export function userCard(u, extra = {}) {
     displayName: u.display_name,
     avatar: u.avatar,
     country: u.country,
+    ranks: [isOwner(u) ? 'owner' : null, u.role && u.role !== 'owner' && RANKS[u.role] ? u.role : null].filter(Boolean),
+    title: u.title || '',
     ratings: Object.fromEntries(Object.entries(u.ratings).map(([k, v]) => [k, { r: v.r, n: v.n }])),
     ...extra,
   };
+}
+
+export function unseenWarnings(userId) {
+  return all('SELECT id, reason, created_at AS createdAt FROM warnings WHERE user_id = ? AND seen_at IS NULL ORDER BY id', userId);
 }
 
 /** Full private view for /api/me. */
@@ -188,6 +232,11 @@ export function privateUser(u) {
     backupCodesLeft: u.backup_codes.length,
     identities: identitiesOf(u.id).map((i) => ({ provider: i.provider, handle: i.provider === 'google' ? maskEmail(i.handle) : i.handle, since: i.created_at })),
     usernameChangedAt: u.username_changed_at,
+    mutedUntil: isMuted(u) ? u.muted_until : 0,
+    modLevel: modLevel(u),
+    perms: u.perms,
+    unreadNotices: unreadNotices(u.id),
+    warnings: unseenWarnings(u.id),
   };
 }
 
@@ -269,4 +318,23 @@ export function friendLists(userId) {
 export function deleteUser(userId) {
   // Games keep their ids; the cards show "deleted".
   run('DELETE FROM users WHERE id = ?', userId);
+}
+
+// ---- appeal passes (banned players can't sign in, so they get one of these) ----------------------
+
+const PASS_TTL = 2 * 3600_000;
+
+export function createAppealPass(userId) {
+  const token = randomId(32);
+  run('INSERT INTO appeal_tokens (id, user_id, expires_at) VALUES (?, ?, ?)', sha256(token), userId, Date.now() + PASS_TTL);
+  return token;
+}
+
+export function userFromPass(token) {
+  const t = String(token || '');
+  if (!t || t.length > 100) throw new HttpError(404, 'This appeal link has expired. Try signing in again to get a new one.');
+  const row = get('SELECT * FROM appeal_tokens WHERE id = ? AND expires_at > ?', sha256(t), Date.now());
+  const u = row && getUserById(row.user_id);
+  if (!u) throw new HttpError(404, 'This appeal link has expired. Try signing in again to get a new one.');
+  return u;
 }

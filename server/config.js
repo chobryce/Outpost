@@ -22,6 +22,10 @@ export const config = {
   siteName: env.SITE_NAME || 'Outpost',
   contact: env.CONTACT || '',
   devLogin: env.DEV_LOGIN === '1' || process.argv.includes('--dev'),
+  // Google accounts (verified emails) that get the Owner rank and moderation tools. Comma-separated.
+  ownerEmails: (env.OWNER_EMAILS || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean),
+  // Backup: account ids (shown by `npm run users`) that are owners whatever they sign in with.
+  ownerUserIds: (env.OWNER_USER_IDS || '').split(',').map((e) => e.trim()).filter(Boolean),
 
   google: {
     clientId: env.GOOGLE_CLIENT_ID || '',
@@ -40,6 +44,9 @@ export const config = {
     scope: env.CHESSCOM_SCOPES || 'openid profile',
   },
 };
+
+// Local testing only: with DEV_LOGIN on (where anyone can already sign in as anyone), these dev names are owners too.
+config.ownerDevNames = config.devLogin ? (env.OWNER_DEV_NAMES || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean) : [];
 
 config.providers = {
   google: Boolean(config.google.clientId && config.google.clientSecret),

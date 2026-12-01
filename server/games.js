@@ -3,7 +3,7 @@ import { GameCore, describeResult, buildPgn, other } from '../public/js/shared/g
 import { parseTc, tcId, speedOf, QUICK_PAIRS, LIMITS, SPEEDS } from '../public/js/shared/constants.js';
 import { get, all, run, tx } from './db.js';
 import { shortId, cleanText, safeJson } from './util.js';
-import { getUserById, getUserByUsername, userCard, isBlockedEither, areFriends, friendIds } from './users.js';
+import { getUserById, getUserByUsername, userCard, isBlockedEither, areFriends, friendIds, isMuted, PERMANENT } from './users.js';
 import { config } from './config.js';
 
 const DIRECT_CHALLENGE_TTL = 2 * 60_000;
@@ -16,6 +16,15 @@ function eloDelta(ra, rb, score, games) {
   const k = games < 20 ? 40 : ra >= 2400 ? 10 : 20;
   const expected = 1 / (1 + 10 ** ((rb - ra) / 400));
   return Math.round(k * (score - expected));
+}
+
+function fmtLeft(ms) {
+  const m = Math.ceil(ms / 60_000);
+  if (m < 60) return `${m} more minute${m === 1 ? '' : 's'}`;
+  const hrs = Math.round(m / 60);
+  if (hrs < 48) return `${hrs} more hour${hrs === 1 ? '' : 's'}`;
+  const d = Math.round(hrs / 24);
+  return `${d} more days`;
 }
 
 export class Hub {
@@ -109,6 +118,25 @@ export class Hub {
   broadcastOnline() {
     const msg = { t: 'online', ...this.stats() };
     for (const set of this.conns.values()) for (const c of set) c.send(msg);
+  }
+
+  /**
+   * Remove a user from everything live (used for bans): resign or abort their game, drop their
+   * seek and challenges, tell their tabs why, then close the sockets.
+   */
+  kick(userId, notice) {
+    const gid = this.userGame.get(userId);
+    const g = gid && this.games.get(gid);
+    if (g && !g.core.over) {
+      const color = this.colorOf(g, userId);
+      if (g.core.canAbort()) g.core.abort();
+      else g.core.resign(color, Date.now());
+      this.endGame(g);
+    }
+    this.seeks.delete(userId);
+    for (const c of [...this.challenges.values()]) if (c.from === userId || c.to === userId) this.removeChallenge(c, 'cancelled');
+    const set = this.conns.get(userId);
+    for (const c of [...(set || [])]) { c.send(notice); c.close?.(4010, 'Banned'); }
   }
 
   // ---- message dispatch --------------------------------------------------------------------
@@ -506,13 +534,19 @@ export class Hub {
     const text = cleanText(msg.text, LIMITS.chat).replace(/\n+/g, ' ');
     if (!text) return;
     const now = Date.now();
+    const me = getUserById(conn.userId);
+    if (isMuted(me, now)) {
+      const left = me.muted_until >= PERMANENT ? 'permanently' : `for ${fmtLeft(me.muted_until - now)}`;
+      return conn.send({ t: 'error', code: 'muted', message: `You're muted ${left}${me.mute_reason ? ` (${me.mute_reason})` : ''}.` });
+    }
     const r = g.chatRate.get(conn.userId) || { last: 0, window: now, n: 0 };
     if (now - r.window > 30_000) { r.window = now; r.n = 0; }
     if (now - r.last < 600 || r.n >= 12) return conn.send({ t: 'error', message: 'Slow down a little.' });
     r.last = now;
     r.n++;
     g.chatRate.set(conn.userId, r);
-    const line = { c: color, u: getUserById(conn.userId)?.username, text, ts: now };
+    const card = userCard(me);
+    const line = { c: color, u: card.username, ranks: card.ranks, title: card.title, text, ts: now };
     g.chat.push(line);
     if (g.chat.length > 200) g.chat.shift();
     this.toGame(g, { t: 'chat', gameId: g.id, line }, true);

@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
-import { h, mount, button, icon, avatar, flag, toast, modal, copyText, download, fmtClock, confirmDialog, toggle } from '../dom.js';
+import { h, mount, button, icon, avatar, flag, toast, modal, copyText, download, fmtClock, confirmDialog, toggle, nameTag } from '../dom.js';
+import { modDialog, muteAppealDialog, fmtUntil, reportDialog } from '../mod.js';
 import { sound } from '../../game/sound.js';
 import { tcLabel, SPEED_LABEL, QUICK_CHAT, QUICK_PAIRS } from '../../shared/constants.js';
 
@@ -290,7 +291,7 @@ export function gameView(app, params) {
   function onChat(msg) {
     if (msg.gameId !== gameId || !st) return;
     st.chat.push(msg.line);
-    if (msg.line.c !== you && !mutedOpp && chatOn) renderChat();
+    if (!(mutedOpp && msg.line.c !== you) && chatOn) renderChat();
   }
 
   function onPresence(msg) {
@@ -308,7 +309,7 @@ export function gameView(app, params) {
       avatar(p, 40),
       h('div.plate-who', {},
         h('div.plate-name', {},
-          st.local ? h('span', { text: color === 'w' ? 'White' : 'Black' }) : h('a', { href: `#/@/${encodeURIComponent(p.username)}`, text: p.username }),
+          st.local ? h('span', { text: color === 'w' ? 'White' : 'Black' }) : nameTag(p, { maxRanks: 1 }),
           p.country ? h('span', { text: flag(p.country) }) : null,
           p.rating ? h('span.muted.tabular', { style: { fontWeight: 500 }, text: String(p.rating) }) : null),
         h('div.plate-sub', {}, h('span.captured'), h('span.adv')),
@@ -434,7 +435,7 @@ export function gameView(app, params) {
     const lines = st.chat.filter((l) => l.system || !(mutedOpp && l.c !== you));
     mount(els.chatLog, lines.length ? lines.map((l) => (l.system
       ? h('div.chat-line.system', { text: l.text })
-      : h('div.chat-line', {}, h('b', { style: { color: l.c === you ? 'var(--muted)' : 'var(--accent)' }, text: l.u }), h('span', { text: l.text }))))
+      : h('div.chat-line', {}, h('span', { style: { color: l.c === you ? 'var(--muted)' : 'var(--accent)' } }, nameTag({ username: l.u, ranks: l.ranks, title: l.title }, { link: false })), h('span', { text: l.text }))))
       : h('div.chat-line.system', { text: 'Say hello. Keep it friendly.' }));
     els.chatLog.scrollTop = els.chatLog.scrollHeight;
   }
@@ -442,26 +443,29 @@ export function gameView(app, params) {
   function chatSection() {
     if (!isPlayer() || st.local) return null;
     if (!chatOn) {
-      return h('div.section', {}, toggle(false, (v) => { chatOn = v; renderAll(); }, 'Chat is off', 'Turn it on for this game. Your default is in Settings.'));
+      return h('div.section', {}, toggle(false, (v) => { chatOn = v; renderAll(); }, 'Chat is off', 'Turn it on for this game. Your default is in Settings.'),
+        h('div.row', { style: { justifyContent: 'flex-end', marginTop: '6px' } }, button('Report opponent', () => reportDialog((you === 'w' ? st.black : st.white).username, { gameId }), { kind: 'ghost', iconName: 'warn' })));
     }
     els.chatLog = h('div.chat-log', { 'aria-live': 'polite' });
-    const input = h('input', { type: 'text', maxlength: '240', placeholder: 'Message', 'aria-label': 'Chat message', autocomplete: 'off' });
+    const muted = app.me?.mutedUntil > Date.now();
+    const input = h('input', { type: 'text', maxlength: '240', placeholder: muted ? `You're muted ${fmtUntil(app.me.mutedUntil, app.me.mutedUntil > 2e14)}` : 'Message', 'aria-label': 'Chat message', autocomplete: 'off', disabled: muted });
     const send = (text) => {
       const t = (text ?? input.value).trim();
       if (!t) return;
       net.send({ t: 'chat', gameId, text: t });
-      st.chat.push({ c: you, u: app.me.username, text: t, ts: Date.now(), mine: true });
-      renderChat();
       if (text == null) input.value = '';
     };
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
     const sec = h('div.section.grow', {},
       h('h3.section-title', {}, h('span', { text: 'Chat' }), h('span.row', { style: { gap: '4px' } },
-        button(mutedOpp ? 'Unmute' : 'Mute', () => { mutedOpp = !mutedOpp; renderAll(); }, { kind: 'ghost' }),
+        app.me?.modLevel >= 1 ? button('', () => modDialog(app, (you === 'w' ? st.black : st.white).username), { kind: 'ghost', iconName: 'shield', title: 'Moderate your opponent' }) : null,
+        button('', () => reportDialog((you === 'w' ? st.black : st.white).username, { gameId }), { kind: 'ghost', iconName: 'warn', title: 'Report your opponent' }),
+        button(mutedOpp ? 'Unmute' : 'Mute', () => { mutedOpp = !mutedOpp; renderAll(); }, { kind: 'ghost', title: mutedOpp ? 'Show their messages again' : 'Hide their messages in this game' }),
         button('Hide', () => { chatOn = false; renderAll(); }, { kind: 'ghost' }))),
       h('div.chat', {}, els.chatLog,
-        h('div.chips', {}, QUICK_CHAT.map((q) => h('button.chip', { type: 'button', onClick: () => send(q), text: q }))),
-        h('div.chat-form', {}, input, button('', () => send(), { iconName: 'send', title: 'Send', kind: 'primary' }))),
+        muted ? h('div.row.between', {}, h('span.small.muted', { text: "You can't chat right now." }), button('Appeal', () => muteAppealDialog(), { kind: 'ghost' })) : null,
+        muted ? null : h('div.chips', {}, QUICK_CHAT.map((q) => h('button.chip', { type: 'button', onClick: () => send(q), text: q }))),
+        muted ? null : h('div.chat-form', {}, input, button('', () => send(), { iconName: 'send', title: 'Send', kind: 'primary' }))),
     );
     return sec;
   }
@@ -592,6 +596,7 @@ export function gameView(app, params) {
       if (['stale', 'illegal', 'turn', 'over'].includes(m.code)) { resync(); return true; }
       return false;
     },
+    onMeChanged() { renderAll(); },
     onDisconnect() { if (els.disconnected) els.disconnected.style.display = ''; },
     onReconnect() { if (els.disconnected) els.disconnected.style.display = 'none'; },
   };

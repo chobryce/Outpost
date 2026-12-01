@@ -27,6 +27,7 @@ export function attachWebSocket(server, hub) {
       games: new Set(),
       bucket: { n: 0, reset: Date.now() + 10_000 },
       send(msg) { if (ws.readyState === 1) ws.send(JSON.stringify(msg)); },
+      close(code, reason) { ws.close(code, reason); },
     };
     ws.isAlive = true;
     ws.on('pong', () => { ws.isAlive = true; });

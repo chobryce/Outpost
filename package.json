@@ -13,7 +13,8 @@
     "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js --dev",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
     "build:preview": "node scripts/build-preview.mjs",
-    "shots": "node scripts/ui-shots.mjs"
+    "shots": "node scripts/ui-shots.mjs",
+    "users": "node --disable-warning=ExperimentalWarning scripts/users.mjs"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

@@ -4,7 +4,8 @@ import { Demo } from './game/demo.js';
 import { LocalHub } from './game/local.js';
 import { sound } from './game/sound.js';
 import { api, ApiError, Socket } from './net.js';
-import { h, mount, icon, avatar, toast, modal, button } from './ui/dom.js';
+import { h, mount, icon, avatar, toast, modal, button, nameTag } from './ui/dom.js';
+import { showWarnings, muteAppealDialog, fmtUntil } from './ui/mod.js';
 import { applyChrome } from './ui/palette.js';
 import { defaultTheme, DEFAULT_THEME_ID, sanitizeTheme } from './shared/themes.js';
 import { DEFAULT_GAMEPLAY, sanitizeGameplay, SITE_NAME, QUICK_PAIRS, tcLabel, parseTc } from './shared/constants.js';
@@ -57,7 +58,11 @@ class App {
       try {
         const r = await api('api/me');
         if (r.mfaRequired) this.mfaPending = r.username || true;
-        else this.setMe(r.user, r);
+        else {
+          this.setMe(r.user, r);
+          showWarnings(this, r.user.warnings);
+          if (r.user.unreadNotices) toast(`You have ${r.user.unreadNotices} new message${r.user.unreadNotices === 1 ? '' : 's'}.`, { timeout: 8000, actions: [['Inbox', () => { location.hash = '#/inbox'; }]] });
+        }
       } catch (e) {
         if (!(e instanceof ApiError) || e.status !== 401) toast(e.message, { kind: 'error' });
       }
@@ -192,6 +197,62 @@ class App {
     });
     s.on('friendAccepted', (m) => toast(`${m.by.username} accepted your friend request.`));
     s.on('presence', (m) => this.view?.onPresence?.(m));
+    // Moderation
+    s.on('warning', (m) => { sound.play('notify'); showWarnings(this, [m.warning]); });
+    s.on('modNotice', (m) => {
+      if (m.kind === 'muted') {
+        this.me.mutedUntil = m.until;
+        toast(`You've been muted ${fmtUntil(m.until, m.permanent)}${m.reason ? `: ${m.reason}` : ''}.`, { kind: 'error', timeout: 0, actions: [['Appeal', () => muteAppealDialog()]] });
+      } else if (m.kind === 'unmuted') {
+        this.me.mutedUntil = 0;
+        toast('You can chat again.');
+      }
+      this.view?.onMeChanged?.();
+    });
+    s.on('banned', (m) => {
+      s.close();
+      this.socket = null;
+      this.me = null;
+      document.querySelectorAll('.toast').forEach((t) => t.remove());
+      modal({
+        title: 'Your account has been banned',
+        dismissable: false,
+        body: h('div', { style: { display: 'grid', gap: '8px' } },
+          h('p', { text: m.until ? `You're banned ${fmtUntil(m.until, m.permanent)} for ${String(m.category || 'breaking the rules').toLowerCase()}.` : m.message }),
+          m.reason ? h('p.small.muted', { text: `Note from staff: ${m.reason}` }) : null,
+          h('p.small.muted', { text: 'Think this is a mistake? Appeal it and an admin will review it.' })),
+        actions: [['Appeal', () => { location.hash = `#/appeal/${m.appeal}`; location.reload(); }, 'primary']],
+      });
+    });
+    s.on('refreshMe', async () => {
+      try { const r = await api('api/me'); if (r.user) { this.setMe(r.user); this.view?.onMeChanged?.(); } } catch { /* next reload picks it up */ }
+    });
+    s.on('appealResult', (m) => {
+      const what = m.kind === 'ban' ? 'ban' : 'mute';
+      const text = { accepted: `Your ${what} appeal was accepted. It's been lifted.`, reduced: `Your ${what} appeal was accepted: it's been shortened.`, denied: `Your ${what} appeal was denied.` }[m.status];
+      toast(`${text}${m.reply ? ` ${m.reply}` : ''}`, { timeout: 0 });
+    });
+    s.on('staffNew', (m) => {
+      if (!this.me || !m.counts) return;
+      const before = this.me.staffCounts || {};
+      this.me.staffCounts = m.counts;
+      this.renderTopbar();
+      this.view?.onStaffNew?.(m.kind);
+      const key = { report: 'reports', appeal: 'appeals', request: 'requests' }[m.kind];
+      if (key && (m.counts[key] || 0) > (before[key] || 0) && this.view?.name !== 'staff') {
+        const label = { reports: 'New report', appeals: 'New appeal', requests: 'New unban request' }[key];
+        sound.play('notify');
+        toast(`${label} to review.`, { actions: [['Open', () => { location.hash = `#/staff/${key}`; }]] });
+      }
+    });
+    s.on('notice', (m) => {
+      if (!this.me) return;
+      this.me.unreadNotices = m.unread;
+      this.renderTopbar();
+      if (this.view?.name === 'inbox') { this.view.onNotice?.(); return; }
+      sound.play('notify');
+      toast(m.notice.title, { timeout: 8000, actions: [['Inbox', () => { location.hash = '#/inbox'; }]] });
+    });
     s.on('error', (m) => { if (!this.view?.onSocketError?.(m)) toast(m.message, { kind: 'error' }); });
     s.on('close', () => this.view?.onDisconnect?.());
     s.on('open', () => this.view?.onReconnect?.());
@@ -232,9 +293,12 @@ class App {
     else if (name === '@') { name = 'profile'; params = { username: decodeURIComponent(parts[1] || '') }; }
     else if (name === 'settings') params = { tab: parts[1] || 'profile' };
     else if (name === '2fa') name = 'twofa';
+    else if (name === 'appeal') params = { token: parts[1] || '' };
+    else if (name === 'staff') params = { tab: parts[1] || 'reports' };
+    else if (name === 'appeals') { name = 'staff'; params = { tab: 'appeals' }; }
     if (!name) name = 'lobby';
 
-    const needsAuth = !['login', 'twofa'].includes(name);
+    const needsAuth = !['login', 'twofa', 'appeal'].includes(name);
     if (this.mfaPending && name !== 'twofa') { location.hash = '#/2fa'; return; }
     if (!this.me && !this.mfaPending && needsAuth) {
       if (name !== 'lobby' && name !== 'welcome') sessionStorage.setItem('outpost.returnTo', location.hash);
@@ -276,7 +340,7 @@ class App {
     if (this.preview) right.append(h('span.preview-pill', { text: 'Preview', title: 'Running without the server: practice board only' }));
     if (this.me && !this.preview) right.append(h('span.online-pill', { id: 'online-pill', text: `${this.stats.online} online` }));
     if (this.me) {
-      const btn = h('button.me-button', { type: 'button', 'aria-haspopup': 'menu', onClick: (e) => this.openMenu(e) }, avatar(this.me, 32), h('span', { text: this.me.username }));
+      const btn = h('button.me-button', { type: 'button', 'aria-haspopup': 'menu', onClick: (e) => this.openMenu(e) }, avatar(this.me, 32), nameTag(this.me, { link: false }));
       right.append(btn);
     }
     mount(this.topbar,
@@ -286,9 +350,21 @@ class App {
         this.preview ? null : link('#/friends', 'Friends', 'users', n === 'friends', this.friendRequests > 0),
         link(`#/@/${encodeURIComponent(this.me.username)}`, 'Profile', 'user', n === 'profile' && this.view?.username?.toLowerCase() === this.me.username.toLowerCase()),
         link('#/settings', 'Settings', 'sliders', n === 'settings'),
+        this.preview ? null : link('#/inbox', 'Inbox', 'inbox', n === 'inbox', this.me.unreadNotices > 0),
+        this.me.modLevel >= 1 ? link('#/staff', 'Staff', 'shield', n === 'staff', this.staffTotal() > 0) : null,
       ) : null,
       right,
     );
+  }
+
+  staffTotal() {
+    const c = this.me?.staffCounts;
+    return c ? (c.reports || 0) + (c.appeals || 0) + (c.requests || 0) : 0;
+  }
+
+  async refreshStaffCounts() {
+    if (!(this.me?.modLevel >= 1)) return;
+    try { this.me.staffCounts = await api('api/staff/counts'); this.renderTopbar(); } catch { /* next ping updates it */ }
   }
 
   updateOnline() {
@@ -301,6 +377,9 @@ class App {
     const menu = h('div.menu', { role: 'menu' },
       h('a', { href: `#/@/${encodeURIComponent(this.me.username)}`, role: 'menuitem' }, icon('user'), 'Your profile'),
       h('a', { href: '#/settings', role: 'menuitem' }, icon('sliders'), 'Settings'),
+      this.preview ? null : h('a', { href: '#/inbox', role: 'menuitem' }, icon('inbox'), `Inbox${this.me.unreadNotices ? ` (${this.me.unreadNotices})` : ''}`),
+      this.me.modLevel >= 1 ? h('a', { href: '#/staff', role: 'menuitem' }, icon('shield'), `Staff${this.staffTotal() ? ` (${this.staffTotal()})` : ''}`) : null,
+      this.me.mutedUntil ? h('button', { type: 'button', role: 'menuitem', onClick: () => muteAppealDialog() }, icon('mute'), 'Appeal my mute') : null,
       this.preview ? null : h('button', { type: 'button', role: 'menuitem', onClick: () => this.signOut() }, icon('logout'), 'Sign out'),
     );
     document.body.append(menu);

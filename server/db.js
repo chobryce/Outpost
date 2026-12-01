@@ -88,7 +88,114 @@ CREATE TABLE IF NOT EXISTS relations (
   PRIMARY KEY (user_id, other_id, kind)
 );
 CREATE INDEX IF NOT EXISTS idx_relations_other ON relations(other_id, kind);
+
+CREATE TABLE IF NOT EXISTS warnings (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  by_id      TEXT,
+  reason     TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  seen_at    INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_warnings_user ON warnings(user_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS mod_log (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_id   TEXT,
+  target_id  TEXT NOT NULL,
+  action     TEXT NOT NULL,
+  detail     TEXT NOT NULL DEFAULT '{}',
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_mod_log_target ON mod_log(target_id, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS appeals (
+  id                INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id           TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind              TEXT NOT NULL,                 -- 'ban' | 'mute'
+  message           TEXT NOT NULL,
+  status            TEXT NOT NULL DEFAULT 'open',  -- open | accepted | reduced | denied
+  punishment_until  INTEGER NOT NULL,
+  punishment_reason TEXT NOT NULL DEFAULT '',
+  escalated         INTEGER NOT NULL DEFAULT 0,    -- automated review handed it back to a person
+  auto              INTEGER NOT NULL DEFAULT 0,    -- decided by automated review
+  decided_by        TEXT,
+  decided_at        INTEGER,
+  reply             TEXT NOT NULL DEFAULT '',
+  created_at        INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_appeals_status ON appeals(status, created_at);
+CREATE INDEX IF NOT EXISTS idx_appeals_user ON appeals(user_id, created_at DESC);
+
+-- Player reports. Anyone can report anyone; staff who outrank the target (or the owner) handle them.
+CREATE TABLE IF NOT EXISTS reports (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  reporter_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  target_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category    TEXT NOT NULL,
+  details     TEXT NOT NULL,
+  game_id     TEXT,
+  evidence    TEXT NOT NULL DEFAULT '[]',          -- chat lines from the game, if any
+  status      TEXT NOT NULL DEFAULT 'open',        -- open | actioned | noviolation | duplicate
+  handled_by  TEXT,
+  handled_at  INTEGER,
+  note        TEXT NOT NULL DEFAULT '',
+  created_at  INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status, created_at);
+
+-- Helpers without the unban permission ask an admin or the owner to approve an unban.
+CREATE TABLE IF NOT EXISTS unban_requests (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  requester_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  target_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind         TEXT NOT NULL DEFAULT 'ban',
+  reason       TEXT NOT NULL,
+  note         TEXT NOT NULL DEFAULT '',
+  status       TEXT NOT NULL DEFAULT 'open',       -- open | approved | denied
+  decided_by   TEXT,
+  decided_at   INTEGER,
+  reply        TEXT NOT NULL DEFAULT '',
+  created_at   INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_unban_requests_status ON unban_requests(status, created_at);
+
+-- Automated messages to a player: unbanned, unmuted, report outcomes, permissions, staff notes.
+CREATE TABLE IF NOT EXISTS notices (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind       TEXT NOT NULL,
+  title      TEXT NOT NULL,
+  body       TEXT NOT NULL DEFAULT '',
+  link       TEXT NOT NULL DEFAULT '',
+  created_at INTEGER NOT NULL,
+  seen_at    INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_notices_user ON notices(user_id, id DESC);
+
+-- Banned players can't sign in, so a sign-in attempt hands them a short-lived appeal pass instead.
+CREATE TABLE IF NOT EXISTS appeal_tokens (
+  id         TEXT PRIMARY KEY,                     -- sha256 of the token
+  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at INTEGER NOT NULL
+);
 `);
+
+// Columns added after the first release. SQLite has no ADD COLUMN IF NOT EXISTS, so check first.
+const userColumns = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+for (const [name, def] of [
+  ['owner', 'INTEGER NOT NULL DEFAULT 0'],
+  ['role', "TEXT NOT NULL DEFAULT ''"],
+  ['title', "TEXT NOT NULL DEFAULT ''"],
+  ['banned_until', 'INTEGER NOT NULL DEFAULT 0'],
+  ['ban_reason', "TEXT NOT NULL DEFAULT ''"],
+  ['ban_category', "TEXT NOT NULL DEFAULT ''"],
+  ['muted_until', 'INTEGER NOT NULL DEFAULT 0'],
+  ['mute_reason', "TEXT NOT NULL DEFAULT ''"],
+  ['perms', "TEXT NOT NULL DEFAULT '[]'"],
+]) {
+  if (!userColumns.has(name)) db.exec(`ALTER TABLE users ADD COLUMN ${name} ${def}`);
+}
 
 const statements = new Map();
 function stmt(sql) {
@@ -114,6 +221,9 @@ export function tx(fn) {
 }
 
 // Housekeeping: drop expired sessions on boot and hourly.
-const sweep = () => run('DELETE FROM sessions WHERE expires_at < ?', Date.now());
+const sweep = () => {
+  run('DELETE FROM sessions WHERE expires_at < ?', Date.now());
+  run('DELETE FROM appeal_tokens WHERE expires_at < ?', Date.now());
+};
 sweep();
 setInterval(sweep, 3600_000).unref();

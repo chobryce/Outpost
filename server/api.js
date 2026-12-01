@@ -11,6 +11,15 @@ import {
   friendLists, deleteUser,
 } from './users.js';
 import { saveUpload, deleteUpload, importRemoteAvatar } from './uploads.js';
+import {
+  modStatus, editUser, warnUser, muteUser, unmuteUser, banUser, unbanUser, ackWarnings, publicStatus,
+  requestUnban, listRequests, decideRequest, setPerm, messageOwner,
+} from './moderation.js';
+import { createReport, listReports, resolveReport } from './reports.js';
+import { staffCounts } from './staff.js';
+import { listNotices, markNoticesRead } from './notices.js';
+import { isBanned, isMuted } from './users.js';
+import { createAppealPass, userFromPass, appealState, submitAppeal, listAppeals, decideAppeal, autoReview } from './appeals.js';
 import { chesscomProfile } from './importers.js';
 import { LIMITS, QUICK_PAIRS } from '../public/js/shared/constants.js';
 import { themeImages } from '../public/js/shared/themes.js';
@@ -79,7 +88,7 @@ export function apiRouter(hub) {
     const a = auth(req);
     if (!a) throw new HttpError(401, 'Not signed in.');
     if (!a.session.mfa_ok) return { mfaRequired: true, username: a.user.username };
-    return { user: privateUser(a.user), ...hub.stats(), game: hub.playing(a.user.id) };
+    return { user: { ...privateUser(a.user), staffCounts: staffCounts(a.user) }, ...hub.stats(), game: hub.playing(a.user.id) };
   }));
 
   r.post('/logout', wrap((req, res) => { destroySession(req, res); return { ok: true }; }));
@@ -91,6 +100,7 @@ export function apiRouter(hub) {
       if (!/^[A-Za-z0-9_-]{3,20}$/.test(name)) throw new HttpError(400, 'Pick a 3–20 character name.');
       const ident = findIdentity('dev', name.toLowerCase());
       let user = ident && getUserById(ident.user_id);
+      if (isBanned(user)) return { ok: true, redirect: `/#/appeal/${createAppealPass(user.id)}` };
       let isNew = false;
       if (!user) {
         user = createUser({ usernameHint: name });
@@ -109,7 +119,7 @@ export function apiRouter(hub) {
     return {
       user: {
         ...userCard(u), bio: u.bio, location: u.location, createdAt: u.created_at, lastSeen: u.last_seen,
-        online: hub.isOnline(u.id), playing: hub.playing(u.id), stats: u.stats, linked,
+        online: hub.isOnline(u.id), playing: hub.playing(u.id), stats: u.stats, linked, ...publicStatus(u),
       },
       relation: me?.session.mfa_ok ? relationBetween(me.user.id, u.id) : null,
       games: recentGames(u.id, 20),
@@ -314,6 +324,69 @@ export function apiRouter(hub) {
       if (u.avatar) deleteUpload(u.avatar, u.id);
     }
     return { user: privateUser(getUserById(u.id)) };
+  }));
+
+  // ---- warnings & moderation ---------------------------------------------------------------------
+
+  r.post('/me/warnings/ack', wrap((req) => { ackWarnings(requireUser(req).id); return { ok: true }; }));
+  r.get('/me/notices', wrap((req) => ({ notices: listNotices(requireUser(req).id) })));
+  r.post('/me/notices/read', wrap((req) => { markNoticesRead(requireUser(req).id); return { ok: true }; }));
+
+  const reportLimiter = rateLimiter({ windowMs: 60 * 60_000, max: 10 });
+  r.post('/reports/:username', wrap((req) => {
+    const u = requireUser(req);
+    if (!reportLimiter.hit(u.id)) throw new HttpError(429, 'You can send ten reports an hour.');
+    const target = getUserByUsername(req.params.username);
+    if (!target) throw new HttpError(404, 'No such player.');
+    return createReport(u, target, req.body, hub);
+  }));
+
+  const modLimiter = rateLimiter({ windowMs: 60_000, max: 60 });
+  const modTarget = (req) => {
+    const actor = requireUser(req);
+    if (req.method !== 'GET' && !modLimiter.hit(actor.id)) throw new HttpError(429, 'Slow down a little.');
+    const target = getUserByUsername(req.params.username);
+    if (!target) throw new HttpError(404, 'No such player.');
+    return [actor, target];
+  };
+  // Appeals. Banned players use their pass; muted players are signed in.
+  const appealLimiter = rateLimiter({ windowMs: 10 * 60_000, max: 10 });
+  r.get('/appeal/pass/:token', wrap((req) => appealState(userFromPass(req.params.token), 'ban')));
+  r.post('/appeal/pass/:token', wrap((req) => {
+    if (!appealLimiter.hit(req.ip)) throw new HttpError(429, 'Too many attempts. Try again later.');
+    return submitAppeal(userFromPass(req.params.token), 'ban', req.body?.message, hub);
+  }));
+  r.get('/me/appeal', wrap((req) => appealState(requireUser(req), 'mute')));
+  r.post('/me/appeal', wrap((req) => {
+    const u = requireUser(req);
+    if (!appealLimiter.hit(u.id)) throw new HttpError(429, 'Too many attempts. Try again later.');
+    return submitAppeal(u, 'mute', req.body?.message, hub);
+  }));
+  r.get('/mod/appeals', wrap((req) => listAppeals(requireUser(req), req.query.status === 'decided' ? 'decided' : 'open')));
+  r.post('/mod/appeals/:id/decide', wrap((req) => { const u = requireUser(req); return { ...decideAppeal(u, req.params.id, req.body, hub), ...listAppeals(u) }; }));
+  r.post('/mod/appeals/:id/auto', wrap((req) => { const u = requireUser(req); return { result: autoReview(u, req.params.id, hub), ...listAppeals(u) }; }));
+
+  r.get('/mod/users/:username', wrap((req) => modStatus(...modTarget(req))));
+  r.post('/mod/users/:username/edit', wrap((req) => { const [a, t] = modTarget(req); editUser(a, t, req.body || {}, hub); return modStatus(a, getUserById(t.id)); }));
+  r.post('/mod/users/:username/warn', wrap((req) => { const [a, t] = modTarget(req); warnUser(a, t, req.body, hub); return modStatus(a, getUserById(t.id)); }));
+  r.post('/mod/users/:username/mute', wrap((req) => { const [a, t] = modTarget(req); muteUser(a, t, req.body, hub); return modStatus(a, getUserById(t.id)); }));
+  r.post('/mod/users/:username/unmute', wrap((req) => { const [a, t] = modTarget(req); unmuteUser(a, t, req.body, hub); return modStatus(a, getUserById(t.id)); }));
+  r.post('/mod/users/:username/ban', wrap((req) => { const [a, t] = modTarget(req); banUser(a, t, req.body, hub); return modStatus(a, getUserById(t.id)); }));
+  r.post('/mod/users/:username/unban', wrap((req) => { const [a, t] = modTarget(req); unbanUser(a, t, req.body, hub); return modStatus(a, getUserById(t.id)); }));
+  r.post('/mod/users/:username/unban-request', wrap((req) => { const [a, t] = modTarget(req); requestUnban(a, t, req.body, hub); return modStatus(a, getUserById(t.id)); }));
+  r.post('/mod/users/:username/perm', wrap((req) => { const [a, t] = modTarget(req); setPerm(a, t, req.body, hub); return modStatus(a, getUserById(t.id)); }));
+
+  // Staff inbox: reports, unban requests, counts, and messages to the owner.
+  r.get('/staff/counts', wrap((req) => staffCounts(requireUser(req)) || {}));
+  r.get('/staff/reports', wrap((req) => listReports(requireUser(req), req.query.status === 'closed' ? 'closed' : 'open')));
+  r.post('/staff/reports/:id/resolve', wrap((req) => { const u = requireUser(req); resolveReport(u, req.params.id, req.body, hub); return listReports(u); }));
+  r.get('/staff/requests', wrap((req) => listRequests(requireUser(req), req.query.status === 'decided' ? 'decided' : 'open')));
+  r.post('/staff/requests/:id/decide', wrap((req) => { const u = requireUser(req); decideRequest(u, req.params.id, req.body, hub); return listRequests(u); }));
+  const ownerMsgLimiter = rateLimiter({ windowMs: 60 * 60_000, max: 10 });
+  r.post('/staff/message-owner', wrap((req) => {
+    const u = requireUser(req);
+    if (!ownerMsgLimiter.hit(u.id)) throw new HttpError(429, 'You can send ten messages an hour.');
+    return messageOwner(u, req.body, hub);
   }));
 
   // ---- friends & blocks -----------------------------------------------------------------------

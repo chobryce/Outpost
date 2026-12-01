@@ -5,11 +5,12 @@ import express from 'express';
 import { config } from '../config.js';
 import { get, run } from '../db.js';
 import { randomId, sha256, parseCookies, HttpError, fetchJson, rateLimiter } from '../util.js';
-import { getUserById, findIdentity, createUser, linkIdentity, updateSettings, setAvatar, touch } from '../users.js';
+import { getUserById, findIdentity, createUser, linkIdentity, updateSettings, setAvatar, touch, isBanned, syncOwners } from '../users.js';
 import { importRemoteAvatar } from '../uploads.js';
 import { chesscomProfile, chesscomRatings } from '../importers.js';
 import { mapLichessPrefs } from '../../public/js/shared/themes.js';
 import { sanitizeGameplay } from '../../public/js/shared/constants.js';
+import { createAppealPass } from '../appeals.js';
 
 const SESSION_COOKIE = 'op_sid';
 const OAUTH_COOKIE = 'op_oauth';
@@ -47,7 +48,7 @@ export function sessionFromHeaders(headers) {
   const s = get('SELECT * FROM sessions WHERE id = ?', sha256(token));
   if (!s || s.expires_at < Date.now()) return null;
   const user = getUserById(s.user_id);
-  if (!user) return null;
+  if (!user || isBanned(user)) return null;
   if (Date.now() - s.last_used > 60_000) {
     run('UPDATE sessions SET last_used = ? WHERE id = ?', Date.now(), s.id);
     touch(user.id);
@@ -158,7 +159,9 @@ const PROVIDERS = {
       });
       const c = decodeJwtPayload(tok.id_token);
       checkIdToken(c, { issuers: ['https://accounts.google.com', 'accounts.google.com'], aud: config.google.clientId, nonce: f.nonce });
-      return { subject: c.sub, handle: c.email || '', usernameHint: c.given_name || c.name || c.email, displayName: c.name || '', avatarUrl: c.picture || '' };
+      // Only keep the email when Google has verified it: the Owner rank is matched on it.
+      const email = c.email && c.email_verified === true ? c.email : '';
+      return { subject: c.sub, handle: email, usernameHint: c.given_name || c.name || c.email, displayName: c.name || '', avatarUrl: c.picture || '' };
     },
   },
 
@@ -264,6 +267,9 @@ async function completeOAuth(req, res, provider, prof, flow) {
   let isNew = false;
   if (user) {
     run('UPDATE identities SET handle = ? WHERE provider = ? AND subject = ?', prof.handle || '', provider, String(prof.subject));
+    if (provider === 'google') { syncOwners(); user = getUserById(user.id); }
+    // Banned: no session, but a short-lived pass to the appeal page.
+    if (isBanned(user)) return `/#/appeal/${createAppealPass(user.id)}`;
   } else {
     isNew = true;
     let settings = null;
@@ -284,6 +290,7 @@ async function completeOAuth(req, res, provider, prof, flow) {
   }
   return signIn(req, res, user, provider, isNew);
 }
+
 
 export function authRouter() {
   const r = express.Router();
