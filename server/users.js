@@ -215,6 +215,58 @@ export function userCard(u, extra = {}) {
   };
 }
 
+// ---- player search -------------------------------------------------------------------------------
+
+/** Edit distance, giving up early once it's clearly over `max`. */
+function editDistance(a, b, max) {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      if (cur[j] < best) best = cur[j];
+    }
+    if (best > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/** Are all of q's letters in s, in order? ("bryceho" is in "brycecho".) */
+function inOrder(q, s) {
+  let i = 0;
+  for (const ch of s) if (ch === q[i] && ++i === q.length) return true;
+  return false;
+}
+
+/**
+ * Find players by name, ignoring capitals. Best matches first:
+ * exact name, name starts with it, name contains it, display name contains it,
+ * then near-misses (a letter or two missing, extra or swapped).
+ */
+export function searchUsers(query, limit = 30) {
+  const text = String(query || '').trim().toLowerCase().slice(0, 40);
+  const q = text.replace(/[^a-z0-9_-]/g, '').slice(0, 24);
+  if (!q && text.length < 2) return [];
+  const typos = q.length >= 6 ? 2 : q.length >= 4 ? 1 : 0;
+  const hits = [];
+  for (const row of all('SELECT id, username, display_name, last_seen FROM users LIMIT 100000')) {
+    const name = row.username.toLowerCase();
+    let score = -1;
+    if (q && name === q) score = 0;
+    else if (q && name.startsWith(q)) score = 1;
+    else if (q && name.includes(q)) score = 2;
+    else if (text.length >= 2 && row.display_name.toLowerCase().includes(text)) score = 3;
+    else if (q.length >= 3 && inOrder(q, name)) score = 4;
+    else if (typos && editDistance(q, name, typos) <= typos) score = 5;
+    if (score >= 0) hits.push({ id: row.id, score, seen: row.last_seen, len: name.length });
+  }
+  hits.sort((a, b) => a.score - b.score || a.len - b.len || b.seen - a.seen);
+  return hits.slice(0, limit).map((x) => getUserById(x.id)).filter(Boolean);
+}
+
 export function unseenWarnings(userId) {
   return all('SELECT id, reason, created_at AS createdAt FROM warnings WHERE user_id = ? AND seen_at IS NULL ORDER BY id', userId);
 }

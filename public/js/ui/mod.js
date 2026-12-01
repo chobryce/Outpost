@@ -155,6 +155,7 @@ export async function modDialog(app, username, { onChange } = {}) {
     const rank = select([['', 'No rank'], ...st.can.assignableRanks.map((r) => [r, RANKS[r].label])], u.role || '', () => {});
     const title = h('input', { type: 'text', value: u.title || '', maxlength: '6', placeholder: 'GM, IM, GOAT…', spellcheck: 'false', autocomplete: 'off', style: { textTransform: 'uppercase' } });
     const ratings = Object.fromEntries(SPEEDS.map((s) => [s, h('input', { type: 'number', min: String(RATING_MIN), max: String(RATING_MAX), step: '1', value: String(u.ratings?.[s]?.r ?? 1500), 'aria-label': `${SPEED_LABEL[s]} rating` })]));
+    const games = Object.fromEntries(SPEEDS.map((s) => [s, h('input', { type: 'number', min: '0', max: '100000', step: '1', value: String(u.ratings?.[s]?.n ?? 0), 'aria-label': `${SPEED_LABEL[s]} games played` })]));
     const joined = h('input', { type: 'date', value: dateInput(u.createdAt), min: '1970-01-01', max: dateInput(Date.now()) });
     const titleHelp = Object.entries(TITLES).map(([t, x]) => `${t} ${x.min}+`).join(' · ');
     return h('section.mod-card', {},
@@ -162,7 +163,11 @@ export async function modDialog(app, username, { onChange } = {}) {
       h('div.row.wrap', { style: { alignItems: 'flex-end' } },
         field('Rank', rank, u.owner ? 'The Owner badge always shows first.' : null),
         field('Title', title, `Official titles need a best rating of: ${titleHelp}. Anything else is a custom title.`)),
-      h('div.mod-ratings', { style: { marginTop: '10px' } }, SPEEDS.map((s) => field(SPEED_LABEL[s], ratings[s]))),
+      h('div.small', { style: { fontWeight: 640, marginTop: '12px' }, text: 'Ratings' }),
+      h('div.mod-ratings', { style: { marginTop: '4px' } }, SPEEDS.map((s) => field(SPEED_LABEL[s], ratings[s]))),
+      h('div.small', { style: { fontWeight: 640, marginTop: '10px' }, text: 'Games played' }),
+      h('div.mod-ratings', { style: { marginTop: '4px' } }, SPEEDS.map((s) => field(SPEED_LABEL[s], games[s]))),
+      h('p.small.muted', { style: { margin: '4px 0 0' }, text: 'Under 10 games, a rating shows a ? (provisional).' }),
       h('div.row.wrap', { style: { marginTop: '10px', alignItems: 'flex-end' } },
         field('Joined', joined),
         h('div', { style: { flex: 1 } }),
@@ -170,6 +175,7 @@ export async function modDialog(app, username, { onChange } = {}) {
           role: rank.value,
           title: title.value.trim(),
           ratings: Object.fromEntries(SPEEDS.map((s) => [s, Number(ratings[s].value)])),
+          games: Object.fromEntries(SPEEDS.map((s) => [s, Number(games[s].value)])),
           ...(joined.value !== dateInput(u.createdAt) ? { joined: joined.value } : {}),
           ...(title.value.trim().toUpperCase() === (u.title || '') ? { title: undefined } : {}),
         }, 'Saved.'), { kind: 'primary', iconName: 'check' })),

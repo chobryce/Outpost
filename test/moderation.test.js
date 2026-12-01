@@ -297,3 +297,26 @@ test('helpers ask an admin to approve unbans unless they were given the permissi
   U.frank = await login('frank');
   assert.equal((await mod('carl', 'users/frank/ban', { minutes: 60, category: 'spam' })).status, 403); // still can't ban
 });
+
+test('player search: any part of a name, any capitals, near-misses too', async () => {
+  for (const n of ['BryceCho', 'bryceho_fan', 'xXbryceXx', 'Brice']) await login(n);
+  const find = async (q) => (await http('GET', `/api/players?q=${encodeURIComponent(q)}`, { cookie: U.carl.cookie })).data.users.map((u) => u.username);
+  assert.deepEqual(await find('BRYCECHO'), ['BryceCho']);                                     // capitals ignored, exact first
+  const bryce = await find('bryce');
+  assert.deepEqual(bryce.slice(0, 3).sort(), ['BryceCho', 'bryceho_fan', 'xXbryceXx'].sort()); // every name containing it
+  assert.ok(bryce.indexOf('xXbryceXx') > bryce.indexOf('BryceCho'));                          // starts-with ranks above contains
+  assert.ok((await find('bryceho')).includes('BryceCho'));                                    // missing letter still finds BryceCho
+  assert.ok((await find('brycecjo')).includes('BryceCho'));                                   // one wrong letter
+  assert.deepEqual(await find('zzzzqq'), []);
+  assert.equal((await http('GET', '/api/players?q=bryce')).status, 401);
+  assert.equal((await http('GET', '/api/search?q=bry', { cookie: U.carl.cookie })).data.users.length > 0, true);
+});
+
+test('the owner can set games played, which clears the provisional mark', async () => {
+  const r = await mod('boss', 'users/boss/edit', { games: { blitz: 42 } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.user.ratings.blitz.n, 42);
+  assert.equal(r.data.user.ratings.blitz.r, 2650); // rating untouched
+  assert.equal((await mod('boss', 'users/carl/edit', { games: { bullet: -1 } })).status, 400);
+  assert.equal((await mod('dave', 'users/carl/edit', { games: { bullet: 50 } })).status, 403); // admins can't
+});

@@ -15,6 +15,7 @@ import {
 } from '../public/js/shared/constants.js';
 
 const HELPER_MAX_MUTE = 1440; // helpers: one day at most, never permanent
+const GAMES_MAX = 100_000;
 const EARLIEST_JOIN = Date.UTC(1970, 0, 1);
 
 export function log(actor, target, action, detail = {}) {
@@ -127,18 +128,27 @@ export function editUser(actor, target, input, hub) {
     }
   }
 
-  if (input.ratings && typeof input.ratings === 'object') {
-    const next = { ...target.ratings };
+  // Ratings and games played (games decide the provisional "?": under 10 games).
+  const hasRatings = input.ratings && typeof input.ratings === 'object';
+  const hasGames = input.games && typeof input.games === 'object';
+  if (hasRatings || hasGames) {
+    const next = Object.fromEntries(SPEEDS.map((s) => [s, { ...(target.ratings[s] || { r: START_RATING, n: 0 }) }]));
+    let touched = false;
     for (const s of SPEEDS) {
-      if (input.ratings[s] === undefined || input.ratings[s] === '') continue;
-      const r = Number(input.ratings[s]);
-      if (!Number.isInteger(r) || r < RATING_MIN || r > RATING_MAX) throw new HttpError(400, `Ratings are whole numbers from ${RATING_MIN} to ${RATING_MAX}.`);
-      if (r !== next[s]?.r) {
-        next[s] = { ...(next[s] || { r: START_RATING, n: 0 }), r };
-        changes[s] = r;
+      const rv = hasRatings ? input.ratings[s] : undefined;
+      if (rv !== undefined && rv !== '') {
+        const r = Number(rv);
+        if (!Number.isInteger(r) || r < RATING_MIN || r > RATING_MAX) throw new HttpError(400, `Ratings are whole numbers from ${RATING_MIN} to ${RATING_MAX}.`);
+        if (r !== next[s].r) { next[s].r = r; changes[s] = r; touched = true; }
+      }
+      const gv = hasGames ? input.games[s] : undefined;
+      if (gv !== undefined && gv !== '') {
+        const n = Number(gv);
+        if (!Number.isInteger(n) || n < 0 || n > GAMES_MAX) throw new HttpError(400, `Games played is a whole number from 0 to ${GAMES_MAX.toLocaleString('en-US')}.`);
+        if (n !== next[s].n) { next[s].n = n; changes[`${s} games`] = n; touched = true; }
       }
     }
-    if (SPEEDS.some((s) => changes[s] !== undefined)) { sets.push('ratings = ?'); vals.push(JSON.stringify(next)); }
+    if (touched) { sets.push('ratings = ?'); vals.push(JSON.stringify(next)); }
     ratingsAfter = next;
   }
 

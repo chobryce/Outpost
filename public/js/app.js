@@ -345,14 +345,20 @@ class App {
     }
     mount(this.topbar,
       h('a.brand', { href: '#/', text: this.config?.siteName || SITE_NAME }),
-      this.me ? h('nav.nav', { 'aria-label': 'Main' },
-        link('#/', 'Play', 'play', n === 'lobby'),
-        this.preview ? null : link('#/friends', 'Friends', 'users', n === 'friends', this.friendRequests > 0),
-        link(`#/@/${encodeURIComponent(this.me.username)}`, 'Profile', 'user', n === 'profile' && this.view?.username?.toLowerCase() === this.me.username.toLowerCase()),
-        link('#/settings', 'Settings', 'sliders', n === 'settings'),
-        this.preview ? null : link('#/inbox', 'Inbox', 'inbox', n === 'inbox', this.me.unreadNotices > 0),
-        this.me.modLevel >= 1 ? link('#/staff', 'Staff', 'shield', n === 'staff', this.staffTotal() > 0) : null,
-      ) : null,
+      this.me ? (() => {
+        const nav = h('nav.nav', { 'aria-label': 'Main' },
+          link('#/', 'Play', 'play', n === 'lobby'),
+          this.preview ? null : link('#/friends', 'Friends', 'users', n === 'friends', this.friendRequests > 0),
+          link(`#/@/${encodeURIComponent(this.me.username)}`, 'Profile', 'user', n === 'profile' && this.view?.username?.toLowerCase() === this.me.username.toLowerCase()),
+          link('#/settings', 'Settings', 'sliders', n === 'settings'),
+          this.preview ? null : link('#/players', 'Players', 'search', n === 'players'),
+          this.preview ? null : link('#/inbox', 'Inbox', 'inbox', n === 'inbox', this.me.unreadNotices > 0),
+          this.me.modLevel >= 1 ? link('#/staff', 'Staff', 'shield', n === 'staff', this.staffTotal() > 0) : null,
+        );
+        // Many links (staff see seven): switch to icons sooner so the name and badges keep their room.
+        nav.classList.toggle('crowded', nav.children.length >= 6);
+        return nav;
+      })() : null,
       right,
     );
   }

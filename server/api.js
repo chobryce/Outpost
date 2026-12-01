@@ -18,7 +18,7 @@ import {
 import { createReport, listReports, resolveReport } from './reports.js';
 import { staffCounts } from './staff.js';
 import { listNotices, markNoticesRead } from './notices.js';
-import { isBanned, isMuted } from './users.js';
+import { isBanned, isMuted, searchUsers } from './users.js';
 import { createAppealPass, userFromPass, appealState, submitAppeal, listAppeals, decideAppeal, autoReview } from './appeals.js';
 import { chesscomProfile } from './importers.js';
 import { LIMITS, QUICK_PAIRS } from '../public/js/shared/constants.js';
@@ -133,13 +133,15 @@ export function apiRouter(hub) {
     return { games: recentGames(u.id, 20, before) };
   }));
 
-  r.get('/search', wrap((req) => {
-    requireUser(req);
-    const q = String(req.query.q || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 20);
-    if (q.length < 2) return { users: [] };
-    const rows = all("SELECT id FROM users WHERE username LIKE ? ESCAPE '\\' ORDER BY last_seen DESC LIMIT 8", `${q.replace(/[_%]/g, '\\$&')}%`);
-    return { users: rows.map((x) => { const u = getUserById(x.id); return userCard(u, { online: hub.isOnline(u.id) }); }) };
-  }));
+  // Player search: any part of a name, capitals ignored, near-misses included.
+  const searchLimiter = rateLimiter({ windowMs: 60_000, max: 120 });
+  const searchCards = (req, limit) => {
+    const me = requireUser(req);
+    if (!searchLimiter.hit(me.id)) throw new HttpError(429, 'Searching too fast. Slow down a little.');
+    return searchUsers(req.query.q, limit).map((u) => userCard(u, { online: hub.isOnline(u.id), ...(isBanned(u) ? { banned: true } : {}) }));
+  };
+  r.get('/search', wrap((req) => ({ users: searchCards(req, 8) })));
+  r.get('/players', wrap((req) => ({ users: searchCards(req, 40) })));
 
   r.get('/games/:id', wrap((req) => {
     const id = String(req.params.id);

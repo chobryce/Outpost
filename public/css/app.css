@@ -489,3 +489,26 @@ body.route-login .brand, body.route-twofa .brand { display: none; }
 .notice.unread .notice-title::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 .notice .meta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
 details summary { cursor: pointer; color: var(--muted); }
+/* ---- player search ------------------------------------------------------------------------------ */
+.search-box { display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--r-field, 10px); background: var(--field); border: 1px solid var(--line); margin-top: 6px; }
+.search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.search-box > svg { color: var(--muted); flex: none; }
+.search-box input[type='search'] { border: 0; background: transparent; box-shadow: none; padding: 11px 0; flex: 1; min-width: 0; }
+.search-box input[type='search']:focus { outline: none; box-shadow: none; }
+a.player-row { display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-radius: 10px; color: inherit; text-decoration: none; }
+a.player-row:hover, a.player-row:focus-visible { background: var(--field); }
+a.player-row + a.player-row { border-top: 1px solid var(--line); }
+.player-rating { display: grid; justify-items: end; line-height: 1.2; }
+.player-rating b { font-size: 16px; font-variant-numeric: tabular-nums; }
+.grow { flex: 1; min-width: 0; }
+.online-pill { white-space: nowrap; }
+/* Collapse nav labels to icons before the top bar runs out of room (hover shows the name). */
+@media (max-width: 1420px) {
+  .nav.crowded a span { display: none; }
+  .nav.crowded a { padding: 7px 10px; }
+}
+@media (max-width: 1120px) {
+  #topbar { gap: 14px; }
+  .nav a span { display: none; }
+  .nav a { padding: 7px 10px; }
+}
