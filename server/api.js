@@ -18,7 +18,7 @@ import {
 import { createReport, listReports, resolveReport } from './reports.js';
 import { staffCounts } from './staff.js';
 import { listNotices, markNoticesRead } from './notices.js';
-import { isBanned, isMuted, searchUsers } from './users.js';
+import { isBanned, isMuted, searchUsers, pickLevel } from './users.js';
 import { createAppealPass, userFromPass, appealState, submitAppeal, listAppeals, decideAppeal, autoReview } from './appeals.js';
 import { chesscomProfile } from './importers.js';
 import { LIMITS, QUICK_PAIRS } from '../public/js/shared/constants.js';
@@ -331,6 +331,7 @@ export function apiRouter(hub) {
   // ---- warnings & moderation ---------------------------------------------------------------------
 
   r.post('/me/warnings/ack', wrap((req) => { ackWarnings(requireUser(req).id); return { ok: true }; }));
+  r.post('/me/level', wrap((req) => { const u = requireUser(req); pickLevel(u, req.body?.level); return { user: privateUser(getUserById(u.id)) }; }));
   r.get('/me/notices', wrap((req) => ({ notices: listNotices(requireUser(req).id) })));
   r.post('/me/notices/read', wrap((req) => { markNoticesRead(requireUser(req).id); return { ok: true }; }));
 

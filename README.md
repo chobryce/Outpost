@@ -48,6 +48,15 @@ Asking for another site's password is the shape of a phishing page. It would als
 | chess.com public API | Profile picture, username, country, name, location. Ratings seed your starting rating, but only after a verified Chess.com sign-in. | Board theme and premove setting. Chess.com doesn't expose private settings, so players pick a matching preset (*Classic Green* and *Classic Brown* match the usual boards). The public API also caches data for up to 12 hours. |
 | Lichess OAuth (`preference:read`) | Premove, auto-queen, coordinates, animation speed, confirm-resign, legal-move dots, last-move highlight, 2D or 3D board theme and 3D piece set (mapped to the closest preset), username, flag and ratings | Lichess has no profile pictures |
 
+## Ratings
+
+Outpost uses **Glicko-2**, the system Lichess uses (chess.com uses its predecessor, Glicko). Each speed has its own rating, and each rating also tracks how sure it is:
+
+- **New players pick their level** on their first visit (New to chess 400, Beginner 800, Intermediate 1200, Advanced 1600, Expert 2000), so they don't all start at 1500. Players who sign in with Lichess or import chess.com start from their real rating instead.
+- **Early games swing hard.** A new rating moves roughly 175, 115, 90, 70… points per game, so someone who picked the wrong level is close to their real one within about five games, in either direction.
+- **Settled ratings move little**, about 10 points a game. A **?** next to a rating means it isn't settled yet.
+- **Time away loosens a rating**: after months off, the next few games count more again.
+
 ## Drawing on the board
 
 Like chess.com: **right-click** a square to highlight it, or **right-drag** from one square to another to draw an arrow (knight moves get an L-shaped arrow). Plain marks are red squares and orange arrows; hold **Shift** for green, **Ctrl** or **Cmd** for blue, **Alt** for yellow. Drawing the same mark again removes it. A left-click on the board, or any move, clears everything. Marks are only on your screen; your opponent doesn't see them.

@@ -329,3 +329,20 @@ test('the owner can set the overall won / lost / drawn record', async () => {
   assert.equal((await mod('boss', 'users/boss/edit', { stats: { w: 1.5 } })).status, 400);
   assert.equal((await mod('dave', 'users/carl/edit', { stats: { w: 5 } })).status, 403);
 });
+
+test('new players pick their level once; ratings then follow Glicko-2', async () => {
+  const nu = await login('newbie');
+  const meNew = (await http('GET', '/api/me', { cookie: nu.cookie })).data.user;
+  assert.equal(meNew.canPickLevel, true);
+  assert.equal((await http('POST', '/api/me/level', { cookie: nu.cookie, body: { level: 'grandmaster' } })).status, 400);
+  const r = await http('POST', '/api/me/level', { cookie: nu.cookie, body: { level: 'beginner' } });
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal(r.data.user.canPickLevel, false);
+  const prof = (await http('GET', '/api/users/newbie')).data.user;
+  assert.equal(prof.ratings.blitz.r, 800);
+  assert.equal(prof.ratings.blitz.p, true); // still provisional until games settle it
+  assert.equal((await http('POST', '/api/me/level', { cookie: nu.cookie, body: { level: 'expert' } })).status, 409);
+  // The owner's games-played edit settles a rating (no "?").
+  await mod('boss', 'users/newbie/edit', { games: { blitz: 12 } });
+  assert.equal((await http('GET', '/api/users/newbie')).data.user.ratings.blitz.p, false);
+});

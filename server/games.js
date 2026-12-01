@@ -3,6 +3,7 @@ import { GameCore, describeResult, buildPgn, other } from '../public/js/shared/g
 import { parseTc, tcId, speedOf, QUICK_PAIRS, LIMITS, SPEEDS } from '../public/js/shared/constants.js';
 import { get, all, run, tx } from './db.js';
 import { shortId, cleanText, safeJson } from './util.js';
+import { rateGame } from './rating.js';
 import { getUserById, getUserByUsername, userCard, isBlockedEither, areFriends, friendIds, isMuted, PERMANENT } from './users.js';
 import { config } from './config.js';
 
@@ -12,11 +13,7 @@ const ENDED_GAME_TTL = 10 * 60_000;
 
 const abandonMs = (core) => (core.timed && core.initial < 10 * 60_000 ? 30_000 : 60_000);
 
-function eloDelta(ra, rb, score, games) {
-  const k = games < 20 ? 40 : ra >= 2400 ? 10 : 20;
-  const expected = 1 / (1 + 10 ** ((rb - ra) / 400));
-  return Math.round(k * (score - expected));
-}
+
 
 function fmtLeft(ms) {
   const m = Math.ceil(ms / 60_000);
@@ -568,10 +565,14 @@ export class Hub {
           const sp = core.speed;
           const rw = W.ratings[sp];
           const rb = B.ratings[sp];
-          const dw = eloDelta(rw.r, rb.r, score, rw.n);
-          const db = eloDelta(rb.r, rw.r, 1 - score, rb.n);
-          W.ratings[sp] = { r: Math.max(100, rw.r + dw), n: rw.n + 1 };
-          B.ratings[sp] = { r: Math.max(100, rb.r + db), n: rb.n + 1 };
+          // Glicko-2: both sides rated from their ratings before the game.
+          const now = Date.now();
+          const A = rateGame(rw, rb, score, now);
+          const Bn = rateGame(rb, rw, 1 - score, now);
+          W.ratings[sp] = A.next;
+          B.ratings[sp] = Bn.next;
+          const dw = A.diff;
+          const db = Bn.diff;
           run('UPDATE users SET ratings = ? WHERE id = ?', JSON.stringify(W.ratings), W.id);
           run('UPDATE users SET ratings = ? WHERE id = ?', JSON.stringify(B.ratings), B.id);
           g.diffs = { w: dw, b: db };

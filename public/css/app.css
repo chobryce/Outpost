@@ -513,3 +513,13 @@ a.player-row + a.player-row { border-top: 1px solid var(--line); }
   .nav a { padding: 7px 10px; }
 }
 .mod-record { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* ---- level picker ---------------------------------------------------------------------------- */
+.level-grid { display: grid; gap: 6px; }
+button.level { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center; text-align: left;
+  padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--field); color: var(--ink); cursor: pointer; font: inherit; }
+button.level:hover { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); }
+button.level.active { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent); }
+button.level b { grid-column: 1; font-weight: 680; }
+button.level .small { grid-column: 1; }
+button.level .level-r { grid-column: 2; grid-row: 1 / span 2; font-weight: 760; font-variant-numeric: tabular-nums; color: var(--muted); }
+button.level.active .level-r { color: var(--accent); }

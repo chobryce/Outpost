@@ -178,7 +178,7 @@ export async function modDialog(app, username, { onChange } = {}) {
       h('div.mod-ratings', { style: { marginTop: '4px' } }, SPEEDS.map((s) => field(SPEED_LABEL[s], ratings[s]))),
       h('div.small', { style: { fontWeight: 640, marginTop: '10px' }, text: 'Games played' }),
       h('div.mod-ratings', { style: { marginTop: '4px' } }, SPEEDS.map((s) => field(SPEED_LABEL[s], games[s]))),
-      h('p.small.muted', { style: { margin: '4px 0 0' }, text: 'Under 10 games, a rating shows a ? (provisional).' }),
+      h('p.small.muted', { style: { margin: '4px 0 0' }, text: '10 or more games marks a rating as settled (no ?).' }),
       h('div.small', { style: { fontWeight: 640, marginTop: '10px' }, text: 'Overall record' }),
       h('div.mod-ratings.mod-record', { style: { marginTop: '4px' } }, field('Won', record.w), field('Lost', record.l), field('Drawn', record.d)),
       h('p.small.muted', { style: { margin: '4px 0 0' } }, recordTotal),

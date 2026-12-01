@@ -69,6 +69,15 @@ export const BAN_CATEGORIES = Object.freeze({
 export const RATING_MIN = 100;
 export const RATING_MAX = 4000;
 
+/** "What's your level?" for new players (chess.com's four, plus Expert). Early games correct it fast. */
+export const SKILL_LEVELS = Object.freeze([
+  { id: 'new', label: 'New to chess', rating: 400, blurb: 'Learning how the pieces move' },
+  { id: 'beginner', label: 'Beginner', rating: 800, blurb: 'Know the rules, still learning tactics' },
+  { id: 'intermediate', label: 'Intermediate', rating: 1200, blurb: 'Play often, know some openings' },
+  { id: 'advanced', label: 'Advanced', rating: 1600, blurb: 'Solid club player' },
+  { id: 'expert', label: 'Expert', rating: 2000, blurb: 'Strong tournament player' },
+]);
+
 /** Why a ban or mute was lifted early. The player is told the reason (and the staff note). */
 export const LIFT_REASONS = Object.freeze({
   appeal: 'Appeal accepted',

@@ -129,7 +129,8 @@ export function profileView(app, params) {
           h('h3.section-title', { text: 'Ratings' }),
           h('div.ratings', {}, SPEEDS.map((s) => {
             const r = u.ratings?.[s] || { r: 1500, n: 0 };
-            return h('div.rating-tile', { title: r.n < 10 ? 'Provisional: fewer than 10 rated games' : null }, h('div.l', { text: SPEED_LABEL[s] }), h('div.v', { text: `${r.r}${r.n < 10 ? '?' : ''}` }), h('div.n', { text: `${r.n} ${r.n === 1 ? 'game' : 'games'}` }));
+            const prov = r.p ?? r.n < 10;
+            return h('div.rating-tile', { title: prov ? 'Provisional: not settled yet. The next few rated games move it a lot.' : null }, h('div.l', { text: SPEED_LABEL[s] }), h('div.v', { text: `${r.r}${prov ? '?' : ''}` }), h('div.n', { text: `${r.n} ${r.n === 1 ? 'game' : 'games'}` }));
           })),
           h('div.row.between', { style: { marginTop: '14px' } }, h('span.small.muted', { text: `${total} games` }), h('span.small.tabular', { text: `${stats.w} won, ${stats.l} lost, ${stats.d} drawn` })),
           total ? h('div.wld', { 'aria-hidden': 'true' },

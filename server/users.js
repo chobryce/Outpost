@@ -2,7 +2,8 @@ import { get, all, run, tx } from './db.js';
 import { config } from './config.js';
 import { randomId, safeJson, HttpError, cleanText, sha256 } from './util.js';
 import { unreadNotices } from './notices.js';
-import { USERNAME_RE, RESERVED_USERNAMES, LIMITS, SPEEDS, RANKS, BAN_CATEGORIES, sanitizeGameplay, DEFAULT_GAMEPLAY } from '../public/js/shared/constants.js';
+import { normalizeRating, isProvisional, START_RD, START_VOL } from './rating.js';
+import { USERNAME_RE, RESERVED_USERNAMES, LIMITS, SPEEDS, RANKS, BAN_CATEGORIES, SKILL_LEVELS, sanitizeGameplay, DEFAULT_GAMEPLAY } from '../public/js/shared/constants.js';
 import { defaultTheme, sanitizeTheme, DEFAULT_THEME_ID, presetById, themeImages } from '../public/js/shared/themes.js';
 
 export const START_RATING = 1500;
@@ -41,8 +42,11 @@ export function syncOwners() {
   return owners;
 }
 export function defaultRatings() {
-  return Object.fromEntries(SPEEDS.map((s) => [s, { r: START_RATING, n: 0 }]));
+  return Object.fromEntries(SPEEDS.map((s) => [s, { r: START_RATING, n: 0, rd: START_RD, vol: START_VOL }]));
 }
+
+/** A brand-new player who hasn't played a rated game (or brought ratings) can still pick their level. */
+export const canPickLevel = (u) => SPEEDS.every((s) => !u.ratings[s].n && !u.ratings[s].seeded && !u.ratings[s].picked);
 
 export function rowToUser(row) {
   if (!row) return null;
@@ -55,7 +59,10 @@ export function rowToUser(row) {
       themeId: settings.themeId || DEFAULT_THEME_ID,
       welcomed: Boolean(settings.welcomed),
     },
-    ratings: { ...defaultRatings(), ...safeJson(row.ratings, {}) },
+    ratings: (() => {
+      const stored = safeJson(row.ratings, {});
+      return Object.fromEntries(SPEEDS.map((s) => [s, normalizeRating(stored[s] || { r: START_RATING, n: 0, rd: START_RD })]));
+    })(),
     stats: { w: 0, l: 0, d: 0, ...safeJson(row.stats, {}) },
     backup_codes: safeJson(row.backup_codes, []),
     perms: safeJson(row.perms, []),
@@ -123,7 +130,8 @@ export function createUser({ usernameHint, displayName = '', avatar = '', countr
   if (ratingsSeed) {
     for (const s of SPEEDS) {
       const r = ratingsSeed[s];
-      if (Number.isFinite(r) && r > 400 && r < 3500) ratings[s] = { r: Math.round(r), n: 0, seeded: true };
+      // Brought from Lichess or chess.com: fairly sure already, so smaller swings than a fresh 1500.
+      if (Number.isFinite(r) && r > 400 && r < 3500) ratings[s] = { r: Math.round(r), n: 0, rd: 150, vol: START_VOL, seeded: true };
     }
   }
   const st = { gameplay: { ...DEFAULT_GAMEPLAY }, theme: defaultTheme(), themeId: DEFAULT_THEME_ID, welcomed: false, ...(settings || {}) };
@@ -210,7 +218,7 @@ export function userCard(u, extra = {}) {
     country: u.country,
     ranks: [isOwner(u) ? 'owner' : null, u.role && u.role !== 'owner' && RANKS[u.role] ? u.role : null].filter(Boolean),
     title: u.title || '',
-    ratings: Object.fromEntries(Object.entries(u.ratings).map(([k, v]) => [k, { r: v.r, n: v.n }])),
+    ratings: Object.fromEntries(Object.entries(u.ratings).map(([k, v]) => [k, { r: v.r, n: v.n, p: isProvisional(v) }])),
     ...extra,
   };
 }
@@ -267,6 +275,15 @@ export function searchUsers(query, limit = 30) {
   return hits.slice(0, limit).map((x) => getUserById(x.id)).filter(Boolean);
 }
 
+/** One-time "what's your level?" for new players: sets every speed, still fully provisional. */
+export function pickLevel(u, level) {
+  const lv = SKILL_LEVELS.find((x) => x.id === level);
+  if (!lv) throw new HttpError(400, 'Pick one of the levels.');
+  if (!canPickLevel(u)) throw new HttpError(409, 'Your rating is already set by your games.');
+  const ratings = Object.fromEntries(SPEEDS.map((s) => [s, { r: lv.rating, n: 0, rd: START_RD, vol: START_VOL, picked: true }]));
+  run('UPDATE users SET ratings = ? WHERE id = ?', JSON.stringify(ratings), u.id);
+}
+
 export function unseenWarnings(userId) {
   return all('SELECT id, reason, created_at AS createdAt FROM warnings WHERE user_id = ? AND seen_at IS NULL ORDER BY id', userId);
 }
@@ -287,6 +304,7 @@ export function privateUser(u) {
     mutedUntil: isMuted(u) ? u.muted_until : 0,
     modLevel: modLevel(u),
     perms: u.perms,
+    canPickLevel: canPickLevel(u),
     unreadNotices: unreadNotices(u.id),
     warnings: unseenWarnings(u.id),
   };

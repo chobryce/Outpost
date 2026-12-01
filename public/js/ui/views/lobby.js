@@ -1,6 +1,6 @@
 import { h, mount, button, toggle, segmented, toast, modal, avatar, flag, icon, copyText, timeAgo, field, select, nameTag } from '../dom.js';
 import { api } from '../../net.js';
-import { QUICK_PAIRS, parseTc, tcLabel, speedOf, SPEED_LABEL } from '../../shared/constants.js';
+import { QUICK_PAIRS, parseTc, tcLabel, speedOf, SPEED_LABEL, SKILL_LEVELS } from '../../shared/constants.js';
 import { PRESETS, presetById } from '../../shared/themes.js';
 
 const MINUTES = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 45, 60, 90, 120, 180];
@@ -213,6 +213,7 @@ export function lobbyView(app, params) {
         : null;
       mount(app.panel,
         active,
+        levelSection(app, () => this.mount()),
         quickSection(),
         app.preview ? h('div.section', {}, h('h3.section-title', { text: 'Online play' }), h('p.small.muted', { text: 'Matchmaking, friends, chat and profiles run on the Outpost server. Start it with npm start to play people.', style: { margin: 0 } })) : friendSection(),
         app.preview ? null : friendsOnlineSection(),
@@ -265,6 +266,32 @@ export function joinView(app, params) {
   };
 }
 
+/** "What's your level?": sets the starting rating for every speed, once, before any rated game. */
+function levelPicker(app, onPicked) {
+  let pick = null;
+  const opts = h('div.level-grid', {}, SKILL_LEVELS.map((lv) => h('button.level', {
+    type: 'button',
+    onClick: (e) => { pick = lv.id; for (const b of opts.children) b.classList.toggle('active', b === e.currentTarget); onPicked?.(pick); },
+  }, h('b', { text: lv.label }), h('span.small.muted', { text: lv.blurb }), h('span.level-r', { text: String(lv.rating) }))));
+  return { el: opts, value: () => pick };
+}
+
+async function saveLevel(app, level) {
+  const r = await api('api/me/level', { method: 'POST', body: { level } });
+  app.me = r.user;
+}
+
+function levelSection(app, rerender) {
+  if (!app.me?.canPickLevel || app.preview) return null;
+  const picker = levelPicker(app, async (level) => {
+    try { await saveLevel(app, level); toast('Starting rating set. Your first games will adjust it quickly.'); rerender(); } catch (e) { toast(e.message, { kind: 'error' }); }
+  });
+  return h('div.section', {},
+    h('h2.panel-title', { text: "What's your level?" }),
+    h('p.lede', { text: 'Sets your starting rating. Your first rated games move it a lot (often 100 to 200 points a game), so it finds your real level within a few games.' }),
+    picker.el);
+}
+
 function welcome(app) {
   const name = h('input', { type: 'text', value: app.me.username, maxlength: '20', autocomplete: 'off', 'aria-label': 'Username' });
   let themeId = app.me.settings.themeId;
@@ -276,6 +303,7 @@ function welcome(app) {
       swatch(p.theme), h('span.preset-name', { text: p.name }));
   }));
   draw();
+  const level = levelPicker(app);
   modal({
     title: `Welcome to ${app.config.siteName}`,
     wide: true,
@@ -283,6 +311,7 @@ function welcome(app) {
     body: h('div.stack', {},
       h('p', { text: 'Pick your username and a board. You can change both, import your chess.com profile and fine-tune everything in Settings.' }),
       field('Username', name),
+      app.me.canPickLevel ? h('div.field', {}, h('span.field-label', { text: 'Your level (sets your starting rating)' }), level.el) : null,
       h('div.field', {}, h('span.field-label', { text: 'Board' }), grid),
     ),
     actions: [['Save and play', async () => {
@@ -291,6 +320,7 @@ function welcome(app) {
           const r = await api('api/me/profile', { method: 'POST', body: { username: name.value.trim() } });
           app.me = r.user;
         }
+        if (app.me.canPickLevel && level.value()) await saveLevel(app, level.value());
         const p = presetById(themeId);
         await app.saveSettings({ theme: p.theme, themeId, welcomed: true });
         app.renderTopbar();

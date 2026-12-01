@@ -7,7 +7,7 @@ function best(u) {
   let top = null;
   for (const s of SPEEDS) {
     const r = u.ratings?.[s];
-    if (r && (!top || r.r > top.r)) top = { s, r: r.r, n: r.n };
+    if (r && (!top || r.r > top.r)) top = { s, r: r.r, n: r.n, p: r.p ?? r.n < 10 };
   }
   return top;
 }
@@ -56,7 +56,7 @@ export function playersView(app, params, query) {
           h('div.grow', {},
             h('div.row', { style: { gap: '6px' } }, u.online ? h('i.dot-online', { title: 'Online' }) : null, nameTag(u, { link: false }), u.country ? flag(u.country) : null),
             u.displayName || u.banned ? h('div.small.muted', { text: [u.displayName, u.banned ? 'Banned' : ''].filter(Boolean).join(' · ') }) : null),
-          b ? h('div.player-rating', {}, h('b', { text: `${b.r}${b.n < 10 ? '?' : ''}` }), h('span.small.muted', { text: SPEED_LABEL[b.s] })) : null);
+          b ? h('div.player-rating', {}, h('b', { text: `${b.r}${b.p ? '?' : ''}` }), h('span.small.muted', { text: SPEED_LABEL[b.s] })) : null);
       }));
     },
   };

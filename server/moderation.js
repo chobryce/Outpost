@@ -8,6 +8,7 @@ import {
   getUserById, userCard, isOwner, isBanned, isMuted, modLevel, hasPerm, banMessage, createAppealPass, PERMANENT, START_RATING,
 } from './users.js';
 import { notify } from './notices.js';
+import { rdFromGames } from './rating.js';
 import { pingStaff } from './staff.js';
 import {
   RANKS, ASSIGNABLE_RANKS, TITLES, TITLE_RE, RATING_MIN, RATING_MAX, SPEEDS, LIMITS, MUTE_DURATIONS, BAN_DURATIONS, BAN_CATEGORIES,
@@ -139,13 +140,14 @@ export function editUser(actor, target, input, hub) {
       if (rv !== undefined && rv !== '') {
         const r = Number(rv);
         if (!Number.isInteger(r) || r < RATING_MIN || r > RATING_MAX) throw new HttpError(400, `Ratings are whole numbers from ${RATING_MIN} to ${RATING_MAX}.`);
-        if (r !== next[s].r) { next[s].r = r; changes[s] = r; touched = true; }
+        if (r !== next[s].r) { next[s].r = r; next[s].picked = true; changes[s] = r; touched = true; }
       }
       const gv = hasGames ? input.games[s] : undefined;
       if (gv !== undefined && gv !== '') {
         const n = Number(gv);
         if (!Number.isInteger(n) || n < 0 || n > GAMES_MAX) throw new HttpError(400, `Games played is a whole number from 0 to ${GAMES_MAX.toLocaleString('en-US')}.`);
-        if (n !== next[s].n) { next[s].n = n; changes[`${s} games`] = n; touched = true; }
+        // Games played also sets how sure the rating is: 10+ games counts as settled (no "?").
+        if (n !== next[s].n) { next[s].n = n; next[s].rd = rdFromGames(n); changes[`${s} games`] = n; touched = true; }
       }
     }
     if (touched) { sets.push('ratings = ?'); vals.push(JSON.stringify(next)); }
