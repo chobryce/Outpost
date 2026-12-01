@@ -1,0 +1,28 @@
+{
+  "name": "outpost-chess",
+  "version": "1.0.0",
+  "description": "Outpost: a free 1v1 chess practice server with a 3D board",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js --dev",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js",
+    "build:preview": "node scripts/build-preview.mjs",
+    "shots": "node scripts/ui-shots.mjs"
+  },
+  "dependencies": {
+    "chess.js": "^1.4.0",
+    "express": "^5.1.0",
+    "qrcode": "^1.5.4",
+    "three": "^0.187.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^25.19.0"
+  }
+}
