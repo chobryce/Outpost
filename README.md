@@ -105,7 +105,7 @@ Set `OWNER_EMAILS=you@gmail.com` in `.env` and restart. Whoever signs in with th
 
 This is how the live server runs today:
 
-1. **Codespace:** open the repo in a GitHub Codespace (the `.devcontainer` installs everything and writes `PUBLIC_URL` and `TRUST_PROXY=1` into `.env`). Add the Google keys and `OWNER_EMAILS` to `.env`, run `npm start`, and set port 3000 to **Public** in the Ports tab.
+1. **Codespace:** open the repo in a GitHub Codespace (the `.devcontainer` installs everything and writes `PUBLIC_URL` and `TRUST_PROXY=1` into `.env`). Add the Google keys and `OWNER_EMAILS` to `.env` and run `npm start`. Codespaces makes forwarded ports private every time a codespace starts, and `devcontainer.json` can't change that, so the server makes port 3000 **Public** itself once it's listening (using the GitHub CLI, which the dev container installs) and checks that it stuck. The startup log says whether it worked; set `CODESPACE_PUBLIC_PORT=0` in `.env` to keep it private.
 2. **Google sign-in:** add `<PUBLIC_URL>/auth/google/callback` as an authorized redirect URI on the Google OAuth client.
 3. **A short link:** `play/index.html` forwards `chobryce.github.io/Outpost/play/` to the codespace's address. Update it if the codespace changes.
 4. **The preview:** GitHub Pages serves the repo root, which holds a static build of the client. Rebuild it after client changes:

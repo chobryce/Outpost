@@ -13,6 +13,7 @@ import { syncOwners, getUserById } from './users.js';
 import { attachWebSocket } from './ws.js';
 import { UPLOAD_DIR } from './uploads.js';
 import { themeImages } from '../public/js/shared/themes.js';
+import { makePortPublic } from './codespace.js';
 
 const PUBLIC = path.join(ROOT, 'public');
 const NODE_MODULES = path.join(ROOT, 'node_modules');
@@ -109,6 +110,7 @@ server.listen(config.port, config.host, () => {
   const ownerConfigured = config.ownerEmails.length || config.ownerDevNames.length || config.ownerUserIds.length;
   console.log(`  owner: ${ownerNames.length ? ownerNames.join(', ') : ownerConfigured ? 'nobody yet (sign in with the Google account in OWNER_EMAILS)' : 'not set (add OWNER_EMAILS to .env)'}`);
   console.log(`  sign-in: Google ${p.google ? 'on' : 'off'} · Lichess ${p.lichess ? 'on' : 'off'} · Chess.com ${p.chesscom ? 'on' : 'off (needs CHESSCOM_CLIENT_ID)'}${p.dev ? ' · DEV LOGIN ON' : ''}`);
+  makePortPublic(config.port);
 });
 
 const shutdown = () => { server.close(); process.exit(0); };
